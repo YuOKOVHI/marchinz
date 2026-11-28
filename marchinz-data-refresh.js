@@ -43,7 +43,17 @@
     if (!m) throw new Error("unexpected content");
     var name = m[1];
     if (ALLOWED_VARS[name] !== 1) throw new Error("unexpected variable: " + name);
-    window[name] = JSON.parse(m[2]);   // 失敗すれば例外 → 同梱データのまま
+    var incoming = JSON.parse(m[2]);   // 失敗すれば例外 → 同梱データのまま
+    if (name === "__MARCHINZ_DATA") {
+      // Netlifyへ先に公開した大会を、古いGitHubの名簿で消さない。
+      // 情報取得日は全件取得botの増分基準なので、データ生成日時を別に比較する。
+      var current = window[name];
+      var currentTime = Date.parse(current && current["データ生成日時"] || "");
+      var incomingTime = Date.parse(incoming && incoming["データ生成日時"] || "");
+      if (Number.isFinite(currentTime)
+          && (!Number.isFinite(incomingTime) || incomingTime < currentTime)) return;
+    }
+    window[name] = incoming;
   }
 
   function fetchAndApply(path) {

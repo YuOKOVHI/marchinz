@@ -15,6 +15,7 @@ data.json と data.inline.js を別々に編集しない。詳細は docs/OPS_GU
 from __future__ import annotations
 
 import csv
+from datetime import datetime, timezone
 import hashlib
 import json
 import re
@@ -141,6 +142,7 @@ def build_payload(rows: list[dict], meta: dict | None = None) -> dict:
     return {
         META_SITE: m.get(META_SITE, DEFAULT_SITE),
         META_DATE: m.get(META_DATE, ""),
+        "データ生成日時": datetime.now(timezone.utc).isoformat(),
         "rows": rows,
     }
 

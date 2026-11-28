@@ -2147,8 +2147,9 @@
   function isMarchingMatsuriVideo(row) {
     const name = normalize(rowChannelName(row));
     const url = normalize(rowChannelUrl(row));
-    if (name.includes("マーチング祭")) return true;
+    if (name.includes(normalize(DEFAULT_CHANNEL_NAME))) return true;
     if (url.includes("marching-matsuri")) return true;
+    if (url.includes("/channel/uc4k9rwxkryjqttqwkeo07bg")) return true;
     return false;
   }
 
@@ -3781,7 +3782,7 @@
     }
     return new Promise((resolve) => {
       const script = document.createElement("script");
-      script.src = "data.inline.js?v=data-2961b5ff5b89";
+      script.src = "data.inline.js?v=data-bb95ae2702d5";
       script.async = true;
       script.onload = () => resolve(window.__MARCHINZ_DATA || null);
       script.onerror = () => resolve(null);
