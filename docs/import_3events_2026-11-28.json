@@ -1,0 +1,390 @@
+{
+  "verified_at": "2026-11-28",
+  "decision": "Approved registration names from the 3-event audit; distinct sections retained. Tokai uses verified 2026 event.",
+  "sources": [
+    {
+      "source_url": "https://www.youtube.com/watch?v=WhaTj9WM34A",
+      "title": "【九州CS】2026 MIX3™︎ / スリークロス 九州CS｜2026/3/8",
+      "published_date": "2026-07-26",
+      "event_date": "2026-03-08",
+      "chapters": [
+        {
+          "start_time": 198,
+          "display_name": "【オープニング】フリースタイルドラマーKoh",
+          "team_name": "フリースタイルドラマーKoh",
+          "org_id": "o19v4ru"
+        },
+        {
+          "start_time": 995,
+          "display_name": "STUDIO 8ight",
+          "team_name": "STUDIO 8ight",
+          "org_id": "o1ufx1qq"
+        },
+        {
+          "start_time": 1352,
+          "display_name": "FUKUOKA Dream Scouts Brass",
+          "team_name": "FUKUOKA Dream Scouts Brass",
+          "org_id": "o1v7tz5p"
+        },
+        {
+          "start_time": 1810,
+          "display_name": "FUKUOKA Dream Scouts Tenor",
+          "team_name": "FUKUOKA Dream Scouts Tenor",
+          "org_id": "o1v4r40m"
+        },
+        {
+          "start_time": 2133,
+          "display_name": "FUKUOKA Dream Scouts Bass",
+          "team_name": "FUKUOKA Dream Scouts Bass",
+          "org_id": "o1tr0ayr"
+        },
+        {
+          "start_time": 3137,
+          "display_name": "UNIÖN",
+          "team_name": "UNIÖN",
+          "org_id": "ovn3siy"
+        },
+        {
+          "start_time": 3497,
+          "display_name": "∞bit",
+          "team_name": "∞bit",
+          "org_id": "o6ux7el"
+        },
+        {
+          "start_time": 3825,
+          "display_name": "【Exhibition】カラーガードSTELLA",
+          "team_name": "カラーガードSTELLA",
+          "org_id": "o1ri4o56"
+        },
+        {
+          "start_time": 4610,
+          "display_name": "【Special Performance】福岡女学院",
+          "team_name": "福岡女学院",
+          "org_id": "oqoci9l"
+        },
+        {
+          "start_time": 6105,
+          "display_name": "【Special Performance】フリースタイルドラマーKoh",
+          "team_name": "フリースタイルドラマーKoh",
+          "org_id": "o19v4ru"
+        },
+        {
+          "start_time": 8222,
+          "display_name": "【Winners' Show】∞bit",
+          "team_name": "∞bit",
+          "org_id": "o6ux7el"
+        },
+        {
+          "start_time": 8557,
+          "display_name": "【Winners' Show】FUKUOKA Dream Scouts Brass",
+          "team_name": "FUKUOKA Dream Scouts Brass",
+          "org_id": "o1v7tz5p"
+        }
+      ]
+    },
+    {
+      "source_url": "https://www.youtube.com/watch?v=82ffR1Y1504",
+      "title": "【湘南藤沢】マーチング祭2026 湘南藤沢オープン/後援：スポーツ庁｜2026/9/26",
+      "published_date": "2026-09-26",
+      "event_date": "2026-09-26",
+      "chapters": [
+        {
+          "start_time": 2576,
+          "display_name": "THE永野STARS Jr.MB",
+          "team_name": "THE永野STARS Jr.MB",
+          "org_id": "o1a8q3xz"
+        },
+        {
+          "start_time": 3098,
+          "display_name": "横浜市立三保小学校\"ハミングバード\"",
+          "team_name": "横浜市立三保小学校ハミングバード",
+          "org_id": "o1nbghs7"
+        },
+        {
+          "start_time": 3569,
+          "display_name": "横浜市立本郷小学校マーチングバンド",
+          "team_name": "横浜市立本郷小学校マーチングバンド",
+          "org_id": "ow3khum"
+        },
+        {
+          "start_time": 4192,
+          "display_name": "横浜中田ジュニアマーチングバンド",
+          "team_name": "横浜中田ジュニアマーチングバンド",
+          "org_id": "ossiiwr"
+        },
+        {
+          "start_time": 4708,
+          "display_name": "横浜菊名Jr.マーチングバンド",
+          "team_name": "横浜菊名Jr.マーチングバンド",
+          "org_id": "o1jyslix"
+        },
+        {
+          "start_time": 5188,
+          "display_name": "横浜市Jr.マーチングバンド BayWind",
+          "team_name": "横浜市ジュニアマーチングバンドBayWind",
+          "org_id": "o1d3q5pq"
+        },
+        {
+          "start_time": 5676,
+          "display_name": "湘南ドルフィンズ マーチングバンド",
+          "team_name": "湘南ドルフィンズ・マーチングバンド",
+          "org_id": "o1nov4hn"
+        },
+        {
+          "start_time": 6245,
+          "display_name": "横浜市立太尾小学校マーチングバンド",
+          "team_name": "横浜市立太尾小学校マーチングバンド",
+          "org_id": "o43ypd5"
+        },
+        {
+          "start_time": 7666,
+          "display_name": "DEARS Color Guard Team",
+          "team_name": "DEARS",
+          "org_id": "oa6307x"
+        },
+        {
+          "start_time": 8264,
+          "display_name": "NARAGAKU Colorguard",
+          "team_name": "NARAGAKU Color Guard",
+          "org_id": "ozz2vjy"
+        },
+        {
+          "start_time": 8938,
+          "display_name": "Via Colorguard Jr.",
+          "team_name": "Via Colorguard Jr.",
+          "org_id": "o99e70i"
+        },
+        {
+          "start_time": 9280,
+          "display_name": "Revolt colorguard",
+          "team_name": "Revolt colorguard",
+          "org_id": "o17p2726"
+        },
+        {
+          "start_time": 9693,
+          "display_name": "座間 Marching Band to INFINITY",
+          "team_name": "座間Marching Band to INFINITY",
+          "org_id": "o17tqgyh"
+        },
+        {
+          "start_time": 10202,
+          "display_name": "御殿場市立西中学校",
+          "team_name": "御殿場市立西中学校",
+          "org_id": "ogt85qu"
+        },
+        {
+          "start_time": 10729,
+          "display_name": "横浜市立西谷中学校マーチングバンド部 Splash Hearts",
+          "team_name": "横浜市立西谷中学校マーチングバンド部 Splash Hearts",
+          "org_id": "o132xu6b"
+        },
+        {
+          "start_time": 11236,
+          "display_name": "綾北\"Mercury winds\"",
+          "team_name": "綾北\"Mercury winds\"",
+          "org_id": "ocfxnxr"
+        },
+        {
+          "start_time": 12590,
+          "display_name": "Project Gluon",
+          "team_name": "Project Gluon",
+          "org_id": "o56ntbi"
+        },
+        {
+          "start_time": 12998,
+          "display_name": "鵠沼高等学校MB部 Albireo Nova",
+          "team_name": "鵠沼高等学校マーチングバンド部 AlbireoNova",
+          "org_id": "o16mgkws"
+        },
+        {
+          "start_time": 13614,
+          "display_name": "千葉敬愛高等学校MB Graceful Spirit",
+          "team_name": "千葉敬愛高等学校マーチングバンドGraceful Spirit",
+          "org_id": "okwuub3"
+        },
+        {
+          "start_time": 14159,
+          "display_name": "Tokyo Phoenix Drum & Bugle Corps",
+          "team_name": "Tokyo Phoenix Drum&Bugle Corps",
+          "org_id": "ofza5wl"
+        },
+        {
+          "start_time": 14913,
+          "display_name": "MARCHING BAND COURAGE",
+          "team_name": "MARCHINGBAND COURAGE",
+          "org_id": "olv3ivu"
+        },
+        {
+          "start_time": 15528,
+          "display_name": "THE FOCUS",
+          "team_name": "THE FOCUS",
+          "org_id": "o1iahfpj"
+        },
+        {
+          "start_time": 16256,
+          "display_name": "Yokohama INSPIRES Drum & Bugle Corps",
+          "team_name": "Yokohama INSPIRES Drum&Bugle Corps",
+          "org_id": "o1a32hho"
+        },
+        {
+          "start_time": 16900,
+          "display_name": "神奈川県立湘南台高等学校吹奏楽部 White Shooting Stars",
+          "team_name": "神奈川県立湘南台高等学校吹奏楽部 White Shooting Stars",
+          "org_id": "o1k1vb1f"
+        },
+        {
+          "start_time": 17757,
+          "display_name": "Yokohama INSPIRES Alumni Drum & Bugle Corps",
+          "team_name": "Yokohama INSPIRES Alumni Drum&Bugle Corps",
+          "org_id": "o1hw02ly"
+        },
+        {
+          "start_time": 23734,
+          "display_name": "【Winners' Show】Yokohama INSPIRES Drum & Bugle Corps",
+          "team_name": "Yokohama INSPIRES Drum&Bugle Corps",
+          "org_id": "o1a32hho"
+        },
+        {
+          "start_time": 24614,
+          "display_name": "【Winners' Show】神奈川県立湘南台高等学校吹奏楽部 White Shooting Stars",
+          "team_name": "神奈川県立湘南台高等学校吹奏楽部 White Shooting Stars",
+          "org_id": "o1k1vb1f"
+        }
+      ]
+    },
+    {
+      "source_url": "https://www.youtube.com/watch?v=9TNzz0ItEio",
+      "title": "【東海オープン】マーチング祭2026 東海オープン｜後援：スポーツ庁/浜松市/浜松市教育委員会｜2026/11/23",
+      "published_date": "2026-11-23",
+      "event_date": "2026-11-23",
+      "chapters": [
+        {
+          "start_time": 1475,
+          "display_name": "ひまわり幼稚園サンフラワードラムコー",
+          "team_name": "ひまわり幼稚園サンフラワードラムコー",
+          "org_id": "omcirgn"
+        },
+        {
+          "start_time": 2137,
+          "display_name": "袋井南マーチングバンド South Winds",
+          "team_name": "袋井南マーチングバンド South Winds",
+          "org_id": "oyvus1x"
+        },
+        {
+          "start_time": 2765,
+          "display_name": "磐田Jr.マーチングバンド Blue Fairies",
+          "team_name": "磐田Jr.マーチングバンド Blue Fairies",
+          "org_id": "ok5oxjd"
+        },
+        {
+          "start_time": 3338,
+          "display_name": "袋井市立袋井南中学校吹奏楽部South Dream",
+          "team_name": "袋井市⽴袋井南中学校吹奏楽部 South Dream",
+          "org_id": "o8jby2c"
+        },
+        {
+          "start_time": 3852,
+          "display_name": "つつじが丘ジュニアマーチングバンド",
+          "team_name": "つつじが丘ジュニアマーチングバンド",
+          "org_id": "o2jxvpo"
+        },
+        {
+          "start_time": 4467,
+          "display_name": "綾北\"Mercury winds\"",
+          "team_name": "綾北\"Mercury winds\"",
+          "org_id": "ocfxnxr"
+        },
+        {
+          "start_time": 5093,
+          "display_name": "colors静岡",
+          "team_name": "colors静岡",
+          "org_id": "oxjj276"
+        },
+        {
+          "start_time": 6737,
+          "display_name": "白水保育園マーチングバンドブルーエンゼルス",
+          "team_name": "白水保育園マーチングバンドブルーエンゼルス",
+          "org_id": "o5pz8qa"
+        },
+        {
+          "start_time": 7360,
+          "display_name": "Legend of ANGELS",
+          "team_name": "Legend of ANGELS Drum&Bugle Corps",
+          "org_id": "o1slw9jm"
+        },
+        {
+          "start_time": 7985,
+          "display_name": "名古屋葵大学中学校高等学校マーチングバンド部",
+          "team_name": "名古屋葵大学中学校高等学校マーチングバンド部",
+          "org_id": "o11dj6t2"
+        },
+        {
+          "start_time": 8580,
+          "display_name": "鵠沼高等学校MB部 Albireo Nova",
+          "team_name": "鵠沼高等学校マーチングバンド部 AlbireoNova",
+          "org_id": "o16mgkws"
+        },
+        {
+          "start_time": 9176,
+          "display_name": "東邦高等学校マーチングバンド部",
+          "team_name": "東邦⾼等学校マーチングバンド部",
+          "org_id": "o1nmsml1"
+        },
+        {
+          "start_time": 9793,
+          "display_name": "加藤学園高等学校吹奏楽部 BlueWings",
+          "team_name": "加藤学園高等学校吹奏楽部 BlueWings",
+          "org_id": "o10br8a7"
+        },
+        {
+          "start_time": 11697,
+          "display_name": "吉祥院ザウルス",
+          "team_name": "吉祥院ザウルス",
+          "org_id": "obs26x0"
+        },
+        {
+          "start_time": 12270,
+          "display_name": "Tokyo Phoenix Drum & Bugle Corps",
+          "team_name": "Tokyo Phoenix Drum&Bugle Corps",
+          "org_id": "ofza5wl"
+        },
+        {
+          "start_time": 12995,
+          "display_name": "Bluujua",
+          "team_name": "Bluujua",
+          "org_id": "on2280k"
+        },
+        {
+          "start_time": 13713,
+          "display_name": "Imperial Sound Drum & Bugle Corps",
+          "team_name": "Imperial Sound Drum&Bugle Corps",
+          "org_id": "o1o6zc1c"
+        },
+        {
+          "start_time": 14310,
+          "display_name": "THE FOCUS",
+          "team_name": "THE FOCUS",
+          "org_id": "o1iahfpj"
+        },
+        {
+          "start_time": 14905,
+          "display_name": "天理教愛町分教会バトン部",
+          "team_name": "天理教愛町分教会バトン部",
+          "org_id": "o1vrr0kj"
+        },
+        {
+          "start_time": 15493,
+          "display_name": "Yokohama INSPIRES Alumni Drum & Bugle Corps",
+          "team_name": "Yokohama INSPIRES Alumni Drum&Bugle Corps",
+          "org_id": "o1hw02ly"
+        },
+        {
+          "start_time": 21215,
+          "display_name": "【Winners' Show】THE FOCUS",
+          "team_name": "THE FOCUS",
+          "org_id": "o1iahfpj"
+        }
+      ]
+    }
+  ]
+}
