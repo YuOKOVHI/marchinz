@@ -38,6 +38,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
@@ -87,6 +91,7 @@ jobs:
         run: |
           python3 sync_csv_to_json.py
           python3 check_data.py
+          python3 scripts/check_video_regressions.py
 
       - name: 変わったかを見る
         id: diff
@@ -168,7 +173,8 @@ jobs:
               #   これが無いと、10秒待って同じ衝突を3回繰り返すだけで終わる
               #   (2026-08-13 の三者レビューで実測)。
               if git checkout --ours -- data.json data.inline.js index.html app.js 2>/dev/null \
-                 && python3 sync_csv_to_json.py && python3 check_data.py; then
+                 && python3 sync_csv_to_json.py && python3 check_data.py \
+                 && python3 scripts/check_video_regressions.py; then
                 git add -u -- . \
                   ':!大会動画リスト_マーチング祭.csv' \
                   ':!大会動画リスト_DrumcorpsfunTV.csv' \

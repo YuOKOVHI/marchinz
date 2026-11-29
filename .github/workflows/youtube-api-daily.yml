@@ -35,6 +35,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
@@ -50,6 +54,7 @@ jobs:
         run: |
           python3 verify_youtube_list_csv_inline.py
           python3 check_data.py
+          python3 scripts/check_video_regressions.py
 
       # note の新着フィード(キー不要)。取得失敗でも他の更新を止めない
       - name: Run note feed refresh

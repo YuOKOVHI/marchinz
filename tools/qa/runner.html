@@ -6465,8 +6465,12 @@ async function countSamples(ns, file, fromSec) {
     /* ★ ログ系UIは管理者だけ(2026-08-02 優さん指示⑫)。QA環境は admin=false なので
        ここで一時的に名乗る。先に「一般ユーザーには出ない」も見る */
     const keepAdmin = (w.MZ_LIMITS || {}).admin;
+    const keepClipboard = Object.getOwnPropertyDescriptor(w.navigator, "clipboard");
     A.open();
     try {
+      // OSの許可ダイアログに依存せず、拒否時にも画面から記録を拾えることを測る。
+      Object.defineProperty(w.navigator, "clipboard", { configurable: true,
+        value: { writeText: async () => { throw new Error("QA: clipboard denied"); } } });
       w.MZ_LIMITS.admin = false;
       w.MC.ui._lastFailNotify = Date.now();
       A.fail(new Error("QAのわざとの失敗(一般)"));
@@ -6486,7 +6490,10 @@ async function countSamples(ns, file, fromSec) {
       if (cp.getBoundingClientRect().height < 44) throw new Error("コピーのボタンが44pt未満");
       /* クリップボードは端末しだいで断られる。断られても長押しで拾えるよう、
          組み立てた本文は必ず画面の要素へ入れてから写しにいく ─ そこを見る */
-      await w.MC.ui.copyReport();
+      await within(3000, w.MC.ui.copyReport(), "失敗記録のコピー代替経路");
+      if (!w.document.getElementById("asFailDetails").open) {
+        throw new Error("コピー拒否後も記録が閉じたまま");
+      }
       const pre = w.document.getElementById("asFailLog");
       const t = (pre && pre.textContent) || "";
       for (const must of ["MarchinZ Switcher", "QAのわざとの失敗", "---- ログ ----",
@@ -6494,7 +6501,11 @@ async function countSamples(ns, file, fromSec) {
         if (!t.includes(must)) throw new Error("記録に「" + must + "」が入っていない");
       }
       if (!/Mozilla|AppleWebKit|HeadlessChrome/.test(t)) throw new Error("端末の情報が入っていない");
-    } finally { w.MZ_LIMITS.admin = keepAdmin; A.close(); w.MC.ui._lastFailNotify = 0; }
+    } finally {
+      if (keepClipboard) Object.defineProperty(w.navigator, "clipboard", keepClipboard);
+      else delete w.navigator.clipboard;
+      w.MZ_LIMITS.admin = keepAdmin; A.close(); w.MC.ui._lastFailNotify = 0;
+    }
     return "一般=文言と手がかりのみ / 管理者=版・端末・エラー・ログの4点+44pt";
   });
 

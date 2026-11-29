@@ -15,9 +15,11 @@ echo "[netlify_prebuild_refresh] note feed refresh done"
 
 if [[ -z "${YOUTUBE_API_KEY:-}" ]]; then
   echo "[netlify_prebuild_refresh] YOUTUBE_API_KEY 未設定のため API 更新をスキップします。"
+  python3 "$SCRIPT_DIR/scripts/check_video_regressions.py"
   exit 0
 fi
 
 echo "[netlify_prebuild_refresh] YouTube API refresh start"
 bash "$SCRIPT_DIR/run_youtube_api_refresh.sh"
 echo "[netlify_prebuild_refresh] YouTube API refresh done"
+python3 "$SCRIPT_DIR/scripts/check_video_regressions.py"
