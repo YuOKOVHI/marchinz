@@ -22,6 +22,9 @@ jobs:
         with:
           python-version: "3.11"
 
+      - name: Data-only updates do not publish production
+        run: python3 scripts/test_netlify_ignore.py
+
       - name: YouTube list CSV vs inline
         run: python3 verify_youtube_list_csv_inline.py
 
@@ -31,6 +34,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+
+      - name: Daily feeds refresh without a production deploy
+        run: node scripts/test_daily_feed_refresh.cjs
 
       - name: Video links survive daily regeneration
         run: python3 scripts/check_video_regressions.py
