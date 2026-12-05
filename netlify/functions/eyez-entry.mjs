@@ -6,7 +6,16 @@ const routes = new Map([
   ['/eyez-registration/2026/yokohama-final', ['MARCHINZ_EYEZ_REGISTRATION_ORIGIN', '/2026/yokohama-final/']]
 ]);
 
-export const config = { path: [...routes.keys()] };
+// Netlifyは config.path を静的に読むため、式ではなく文字列の配列で書く(2026-12-06 ビルド失敗の修正)。
+export const config = {
+  path: [
+    '/eyez',
+    '/eyez-registration',
+    '/eyez-registration/2026',
+    '/eyez-registration/2026/tokai-op',
+    '/eyez-registration/2026/yokohama-final'
+  ]
+};
 
 export default function enterEyez(request) {
   if (request.method !== 'GET' && request.method !== 'HEAD') return new Response(null, { status: 405 });
