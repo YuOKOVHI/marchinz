@@ -124,22 +124,46 @@ else:
 #   index.html から ?v= 付きで読まれる。絞っていたせいで site-nav.js の変更が
 #   「JSの変更なし」と報告され、バンプ漏れを1件も捕まえられなかった
 js_changed = [f for f in changed if f.endswith(".js")]
+# ★ ファイル名だけで照合しない(2026-12-11)。quez/src/auth.js を変えたとき、ルートの
+#   index.html の auth.js?v=(別ファイル)を拾って誤検知した。参照の書き方(相対/先頭/)を
+#   参照元の場所から解決し、変えたファイルそのものを指す参照だけを数える
+def ref_targets(ref, path):
+    """参照元 ref の中の path が指しうるファイル(リポジトリ相対)"""
+    path = path.split("#")[0]
+    if path.startswith(("http:", "https:", "//")):
+        return set()
+    if path.startswith("/"):
+        # サイトの根はアプリごとに違う(ルート / quez/public 等)ので、参照元の祖先すべてを根の候補にする
+        roots, d = [""], os.path.dirname(ref)
+        while d:
+            roots.append(d)
+            d = os.path.dirname(d)
+        return {os.path.normpath(os.path.join(r, path.lstrip("/"))) for r in roots}
+    return {os.path.normpath(os.path.join(os.path.dirname(ref), path))}
+
+
 stale = []
 for f in js_changed:
-    base = re.escape(os.path.basename(f))
-    pat = re.compile(base.encode() + rb"\?v=([0-9.]+)")
+    base = os.path.basename(f)
+    pat = re.compile(rb"""([^\s"'`()<>=]*""" + re.escape(base).encode() + rb")\?v=([0-9.]+)")
     old_vers, new_vers = set(), set()
     # 削除済み JS は HEAD から参照されない。git grep は該当なしで
     # exit 1 になるが、これは版番不整合ではないため空集合として扱う。
     refs = subprocess.run(
-        ["git", "-C", ROOT, "grep", "-l", os.path.basename(f) + "?v=", "HEAD"],
+        ["git", "-C", ROOT, "grep", "-l", base + "?v=", "HEAD"],
         capture_output=True, text=True
     )
+    def vers(rev, ref):
+        out = set()
+        for path, v in pat.findall(shb("show", f"{rev}:{ref}")):
+            if f in ref_targets(ref, path.decode("utf-8", "replace")):
+                out.add(v)
+        return out
     for ref in refs.stdout.splitlines():
         ref = ref.split(":", 1)[1]
-        new_vers |= set(pat.findall(shb("show", f"HEAD:{ref}")))
+        new_vers |= vers("HEAD", ref)
         try:
-            old_vers |= set(pat.findall(shb("show", f"origin/main:{ref}")))
+            old_vers |= vers("origin/main", ref)
         except subprocess.CalledProcessError:
             pass
     if old_vers and new_vers and old_vers == new_vers:
