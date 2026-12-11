@@ -4,9 +4,10 @@
 import { LiveRoom } from './live.js';
 import {
   can, normEmail, signSession, verifySession, getCookie, sessionCookie, verifyGoogleIdToken,
-  sha256hex, randomToken, ROLES, DEPT_KEYS,
+  sha256hex, randomToken, DEPT_KEYS,
 } from './auth.js';
 import { compute, fmt, toMin } from '../public/js/schedule.js';
+import { PERM_KEYS, effectivePerms, permSources } from '../public/js/perms.js';
 
 export { LiveRoom };
 
@@ -45,11 +46,30 @@ async function currentUser(req, env) {
     return { role: 'guest', scope: g.scope, label: g.label, email: `guest:${g.label || g.scope}`, tag: `g:${p.th}`, exp: Math.min(Date.parse(g.expires_at), p.exp || Infinity) };
   }
   const email = normEmail(p.email);
-  const owners = String(env.OWNER_EMAILS || '').split(',').map(normEmail).filter(Boolean);
+  const owner = ownerList(env).includes(email);
   const m = await env.DB.prepare('SELECT * FROM members WHERE email=? AND active=1').bind(email).first();
-  if (m) return { email, name: m.name || p.name || '', role: m.role, dept: m.dept || null, tag: `u:${email}`, exp: p.exp || 0 };
-  if (owners.includes(email)) return { email, name: p.name || '', role: 'director', dept: null, owner: true, tag: `u:${email}`, exp: p.exp || 0 };
-  return null; // 許可リストから外れたら既存セッションも無効
+  if (!m && !owner) return null; // 許可リストから外れたら既存セッションも無効
+  const groups = m ? await groupsOf(env, email) : [];
+  const extra = m ? parseList(m.extra_perms) : [];
+  const perms = effectivePerms({ owner, groups, extra });
+  if (!perms.length) return null; // 権限が1つも無い人は入れない
+  return {
+    email, name: m?.name || p.name || '', role: 'member', owner, perms,
+    groups: groups.map((g) => ({ id: g.id, name: g.name, color: g.color })),
+    depts: perms.filter((k) => k.startsWith('cell:')).map((k) => k.slice(5)),
+    tag: `u:${email}`, exp: p.exp || 0,
+  };
+}
+
+function ownerList(env) {
+  return String(env.OWNER_EMAILS || '').split(',').map(normEmail).filter(Boolean);
+}
+function parseList(j) {
+  try { const a = JSON.parse(j || '[]'); return Array.isArray(a) ? a.filter((x) => PERM_KEYS.includes(x)) : []; } catch { return []; }
+}
+async function groupsOf(env, email) {
+  const rs = (await env.DB.prepare('SELECT g.* FROM perm_groups g JOIN member_groups mg ON mg.group_id=g.id WHERE mg.email=? ORDER BY g.sort').bind(email).all()).results;
+  return rs.map((g) => ({ ...g, perms: parseList(g.perms) }));
 }
 
 async function startSession(env, url, payload) {
@@ -369,6 +389,8 @@ async function api(req, env, url, user) {
 
   if (p === '/api/me') return json({ user, version: env.APP_VERSION });
 
+  if (seg[1] === 'perms' || seg[1] === 'members' || seg[1] === 'groups') return permsApi(req, env, user, seg);
+
   if (p === '/api/events' && m === 'GET') {
     const events = (await env.DB.prepare('SELECT * FROM events ORDER BY created_at').all()).results;
     const days = (await env.DB.prepare('SELECT * FROM days ORDER BY sort, date').all()).results;
@@ -439,7 +461,7 @@ async function api(req, env, url, user) {
   }
 
   if (seg[1] === 'vision') {
-    if (!can(user, 'edit:cell', { dept: 'VIS' })) return err(403, '送出表は映像担当と舞台監督だけ編集できます');
+    if (!can(user, 'edit:vision')) return err(403, '送出表を直す権限がありません');
     const body = await req.json().catch(() => ({}));
     if (m === 'POST') {
       const id = `v_${randomToken(8)}`;
@@ -484,27 +506,8 @@ async function api(req, env, url, user) {
   }
 
   // ---- 管理 ----
-  if (seg[1] === 'members') {
-    if (!can(user, 'admin')) return err(403, '管理は舞台監督だけです');
-    if (m === 'GET') return json({ members: (await env.DB.prepare('SELECT * FROM members ORDER BY role, email').all()).results });
-    const b = await req.json().catch(() => ({}));
-    const email = normEmail(b.email);
-    if (!email.includes('@')) return err(400, 'メールアドレスが不正です');
-    if (m === 'PUT') {
-      if (!ROLES.includes(b.role)) return err(400, '役割が不正です');
-      if (b.role === 'dept' && !DEPT_KEYS.includes(b.dept)) return err(400, '担当列を選んでください');
-      await env.DB.prepare('INSERT INTO members (email,name,role,dept,active) VALUES (?,?,?,?,1) ON CONFLICT(email) DO UPDATE SET name=excluded.name, role=excluded.role, dept=excluded.dept, active=1')
-        .bind(email, b.name || null, b.role, b.role === 'dept' ? b.dept : null).run();
-      return json({ ok: true });
-    }
-    if (m === 'DELETE') {
-      await env.DB.prepare('UPDATE members SET active=0 WHERE email=?').bind(email).run();
-      await kickEverywhere(env, `u:${email}`);
-      return json({ ok: true });
-    }
-  }
   if (seg[1] === 'guest-links') {
-    if (!can(user, 'admin')) return err(403, '管理は舞台監督だけです');
+    if (!can(user, 'admin')) return err(403, '限定リンクを作れるのは管理人だけです');
     if (m === 'GET') return json({ links: (await env.DB.prepare('SELECT token_hash, scope, label, expires_at, revoked, created_by, created_at FROM guest_links ORDER BY created_at DESC').all()).results });
     const b = await req.json().catch(() => ({}));
     if (m === 'POST' && !seg[2]) {
@@ -523,11 +526,11 @@ async function api(req, env, url, user) {
     }
   }
   if (p === '/api/import' && m === 'POST') {
-    if (!can(user, 'admin')) return err(403, '取り込みは舞台監督だけです');
+    if (!can(user, 'upload')) return err(403, '取り込みには「データ更新」の権限が要ります');
     return importBundle(env, user, await req.json().catch(() => null));
   }
   if (seg[1] === 'export' && seg[2] && m === 'GET') {
-    if (!can(user, 'admin')) return err(403, '書き出しは舞台監督だけです');
+    if (!can(user, 'upload')) return err(403, '書き出しには「データ更新」の権限が要ります');
     const b = await dayBundle(env, user, seg[2]);
     const hist = (await env.DB.prepare('SELECT h.* FROM mc_history h JOIN rows r ON r.id=h.row_id WHERE r.day_id=? ORDER BY h.id').bind(seg[2]).all()).results;
     const live = (await env.DB.prepare('SELECT * FROM live_events WHERE day_id=? ORDER BY at_ms').bind(seg[2]).all()).results;
@@ -588,6 +591,115 @@ async function api(req, env, url, user) {
       });
       return json(out);
     }
+  }
+  return err(404, 'not found');
+}
+
+// ---------- 権限（人・グループ・変更履歴） ----------
+// 見る: 権限のある人なら誰でも「誰が何をできるか」の表を見られる（メールは管理人だけ）
+// 変える: 管理人。ただし「管理人」の権限が絡む変更（付ける・外す・管理人の人を変える）はオーナーだけ
+async function permsApi(req, env, user, seg) {
+  const m = req.method;
+  const owners = ownerList(env);
+  const isAdmin = can(user, 'admin');
+  const groupsAll = async () => (await env.DB.prepare('SELECT * FROM perm_groups ORDER BY sort, name').all()).results.map((g) => ({ ...g, perms: parseList(g.perms) }));
+  const audit = (target, action, before, after) => env.DB.prepare('INSERT INTO perm_audit (at,actor,target,action,before,after) VALUES (?,?,?,?,?,?)')
+    .bind(now(), user.email, target, action, before == null ? null : JSON.stringify(before), after == null ? null : JSON.stringify(after)).run();
+
+  if (seg[1] === 'perms' && m === 'GET') {
+    if (!can(user, 'read:all')) return err(403, '権限がありません');
+    const groups = await groupsAll();
+    const gmap = Object.fromEntries(groups.map((g) => [g.id, g]));
+    const mems = (await env.DB.prepare('SELECT * FROM members ORDER BY name, email').all()).results;
+    const links = (await env.DB.prepare('SELECT * FROM member_groups').all()).results;
+    const people = [];
+    const seen = new Set();
+    const person = (email, mrow) => {
+      const owner = owners.includes(email);
+      const gs = links.filter((l) => l.email === email).map((l) => gmap[l.group_id]).filter(Boolean);
+      const extra = mrow ? parseList(mrow.extra_perms) : [];
+      const active = owner || !!mrow?.active;
+      const src = permSources({ owner, groups: gs, extra });
+      return {
+        key: isAdmin ? email : `p_${people.length}`, email: isAdmin ? email : null,
+        name: mrow?.name || (owner ? 'オーナー' : (isAdmin ? '' : '（名前未登録）')), owner, active, me: email === user.email,
+        groups: gs.map((g) => g.id), extra, version: mrow?.version || 0,
+        perms: active ? effectivePerms({ owner, groups: gs, extra }) : [],
+        sources: active ? src : {},
+      };
+    };
+    for (const e of owners) { people.push(person(e, mems.find((x) => x.email === e))); seen.add(e); }
+    for (const mr of mems) if (!seen.has(mr.email) && (mr.active || isAdmin)) people.push(person(mr.email, mr));
+    const out = { groups, people, canEdit: isAdmin, isOwner: !!user.owner };
+    if (isAdmin) out.audit = (await env.DB.prepare('SELECT * FROM perm_audit ORDER BY id DESC LIMIT 100').all()).results;
+    return json(out);
+  }
+
+  if (!isAdmin) return err(403, '権限を変えられるのは管理人だけです');
+  const b = m === 'GET' ? {} : await req.json().catch(() => ({}));
+  const groups = await groupsAll();
+  const adminGroupIds = groups.filter((g) => g.perms.includes('admin')).map((g) => g.id);
+
+  if (seg[1] === 'members' && (m === 'PUT' || m === 'DELETE')) {
+    const email = normEmail(b.email);
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return err(400, 'メールアドレスが正しくありません');
+    if (owners.includes(email)) return err(400, 'オーナーの権限は変えられません（いつでも全部できます）');
+    const cur = await env.DB.prepare('SELECT * FROM members WHERE email=?').bind(email).first();
+    const curGroups = (await env.DB.prepare('SELECT group_id FROM member_groups WHERE email=?').bind(email).all()).results.map((x) => x.group_id);
+    const curExtra = cur ? parseList(cur.extra_perms) : [];
+    const wasAdmin = !!cur?.active && (curExtra.includes('admin') || curGroups.some((g) => adminGroupIds.includes(g)));
+    if (wasAdmin && !user.owner) return err(403, '管理人の権限を変えられるのはオーナーだけです');
+    if (email === user.email && !user.owner) return err(400, '自分の権限は変えられません（ほかの管理人かオーナーに頼んでください）');
+    if (m === 'DELETE') {
+      if (!cur) return err(404, 'いません');
+      await env.DB.prepare('UPDATE members SET active=0, version=version+1, updated_by=?, updated_at=? WHERE email=?').bind(user.email, now(), email).run();
+      await audit(email, 'member.stop', { groups: curGroups, extra: curExtra }, null);
+      await kickEverywhere(env, `u:${email}`);
+      return json({ ok: true });
+    }
+    const gids = [...new Set((Array.isArray(b.groups) ? b.groups : []).map(String))].filter((g) => groups.some((x) => x.id === g));
+    const extra = parseList(JSON.stringify(b.extra || []));
+    const willAdmin = extra.includes('admin') || gids.some((g) => adminGroupIds.includes(g));
+    if (willAdmin && !user.owner) return err(403, '管理人にできるのはオーナーだけです');
+    if (!gids.length && !extra.length) return err(400, 'グループか権限を1つ以上選んでください（使えなくするときは「停止」）');
+    if (cur && b.version != null && Number(b.version) !== cur.version) return err(409, 'ほかの人が先にこの人の権限を変えました。画面を読み直してください');
+    const name = String(b.name ?? cur?.name ?? '').trim().slice(0, 60) || null;
+    await env.DB.batch([
+      env.DB.prepare(`INSERT INTO members (email,name,role,dept,active,extra_perms,version,updated_by,updated_at) VALUES (?,?,'member',NULL,1,?,1,?,?)
+        ON CONFLICT(email) DO UPDATE SET name=excluded.name, active=1, extra_perms=excluded.extra_perms, version=members.version+1, updated_by=excluded.updated_by, updated_at=excluded.updated_at`)
+        .bind(email, name, JSON.stringify(extra), user.email, now()),
+      env.DB.prepare('DELETE FROM member_groups WHERE email=?').bind(email),
+      ...gids.map((g) => env.DB.prepare('INSERT INTO member_groups (email,group_id) VALUES (?,?)').bind(email, g)),
+    ]);
+    await audit(email, cur ? 'member.set' : 'member.add', cur ? { groups: curGroups, extra: curExtra, active: !!cur.active } : null, { groups: gids, extra, name });
+    return json({ ok: true });
+  }
+
+  if (seg[1] === 'groups' && m === 'PUT') {
+    const id = b.id ? String(b.id) : `g_${randomToken(6)}`;
+    const cur = groups.find((g) => g.id === id);
+    const perms = parseList(JSON.stringify(b.perms || []));
+    const name = String(b.name || '').trim().slice(0, 40);
+    if (!name) return err(400, 'グループ名を入れてください');
+    if (!/^#[0-9a-fA-F]{6}$/.test(b.color || '')) b.color = cur?.color || '#5f6b78';
+    if ((perms.includes('admin') || cur?.perms.includes('admin')) && !user.owner) return err(403, '「管理人」の権限が入ったグループを変えられるのはオーナーだけです');
+    if (cur && b.version != null && Number(b.version) !== cur.version) return err(409, 'ほかの人が先にこのグループを変えました。画面を読み直してください');
+    await env.DB.prepare(`INSERT INTO perm_groups (id,name,color,perms,sort,builtin,version,updated_by,updated_at) VALUES (?,?,?,?,?,0,1,?,?)
+      ON CONFLICT(id) DO UPDATE SET name=excluded.name, color=excluded.color, perms=excluded.perms, version=perm_groups.version+1, updated_by=excluded.updated_by, updated_at=excluded.updated_at`)
+      .bind(id, name, b.color, JSON.stringify(perms), cur?.sort ?? 500, user.email, now()).run();
+    await audit(`group:${id}`, cur ? 'group.set' : 'group.add', cur ? { name: cur.name, perms: cur.perms } : null, { name, perms });
+    return json({ ok: true, id });
+  }
+  if (seg[1] === 'groups' && m === 'DELETE' && seg[2]) {
+    const cur = groups.find((g) => g.id === seg[2]);
+    if (!cur) return err(404, 'ありません');
+    if (cur.builtin) return err(400, '最初からあるグループは消せません（権限を外すことはできます）');
+    if (cur.perms.includes('admin') && !user.owner) return err(403, 'オーナーだけです');
+    const n = (await env.DB.prepare('SELECT COUNT(*) AS n FROM member_groups WHERE group_id=?').bind(cur.id).first()).n;
+    if (n) return err(400, `このグループには ${n} 人います。先に外してください`);
+    await env.DB.prepare('DELETE FROM perm_groups WHERE id=?').bind(cur.id).run();
+    await audit(`group:${cur.id}`, 'group.delete', { name: cur.name, perms: cur.perms }, null);
+    return json({ ok: true });
   }
   return err(404, 'not found');
 }

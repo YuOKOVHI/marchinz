@@ -4,7 +4,6 @@
 
 const enc = new TextEncoder();
 
-export const ROLES = ['director', 'dept', 'approver', 'mc', 'viewer'];
 export const DEPT_KEYS = ['MC', 'LX', 'SQ', 'VIS', 'STR', 'FLOOR', 'FOH', 'NOTE'];
 
 export function normEmail(e) {
@@ -104,35 +103,41 @@ export async function verifyGoogleIdToken(idToken, clientId) {
 }
 
 // 権限の判定（サーバ側の唯一の窓口）
+// user.perms は perms.js の key の配列（グループ＋個別の合計）。オーナーは全部。限定リンク(guest)は自分の列を見るだけ。
 export function can(user, action, target = {}) {
   if (!user) return false;
-  const r = user.role;
+  if (user.role === 'guest') {
+    if (action === 'read:dept') return user.scope === target.dept || target.dept === 'TIME';
+    return false;
+  }
+  const has = (k) => user.owner || (user.perms || []).includes(k);
   switch (action) {
     case 'read:all':
-      return ['director', 'dept', 'approver', 'mc', 'viewer'].includes(r);
-    case 'read:dept':
-      if (r === 'guest') return user.scope === target.dept || target.dept === 'TIME';
-      return can(user, 'read:all');
-    case 'edit:cell':
-      if (r === 'director') return true;
-      return r === 'dept' && user.dept === target.dept;
-    case 'edit:rows':
-    case 'edit:teams':
-    case 'edit:finalists':
-    case 'admin':
-    case 'live:go':
-      return r === 'director';
-    case 'mc:draft':
-      return r === 'director' || (r === 'dept' && user.dept === 'MC');
-    case 'mc:approve':
-      return r === 'director' || r === 'approver';
     case 'read:mc':
-      return ['director', 'dept', 'approver', 'mc', 'viewer'].includes(r);
+    case 'read:dept':
+      return has('view');
+    case 'edit:cell':
+      return has(`cell:${target.dept}`);
+    case 'mc:draft':
+      return has('cell:MC');
+    case 'mc:approve':
+      return has('mc:approve');
+    case 'edit:rows':
+      return has('rows');
+    case 'edit:teams':
+      return has('teams');
+    case 'edit:finalists':
+      return has('finalists');
+    case 'edit:vision':
+      return has('vision');
+    case 'live:go':
+      return has('live:go');
     case 'live:status':
-      // 配信状況は配信担当、客入りは客席担当も更新できる
-      if (r === 'director') return true;
-      if (r !== 'dept') return false;
-      return (target.key === 'stream' && user.dept === 'STR') || (target.key === 'audience' && user.dept === 'FOH') || (target.key === 'vision' && user.dept === 'VIS');
+      return target.key === 'vision' ? has('vision') : has(`status:${target.key}`);
+    case 'upload':
+      return has('upload');
+    case 'admin':
+      return has('admin');
     default:
       return false;
   }
