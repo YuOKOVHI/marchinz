@@ -175,6 +175,7 @@ async function dayBundle(env, user, dayId) {
     out.mc = (await env.DB.prepare(`SELECT m.* FROM mc_blocks m JOIN rows r ON r.id=m.row_id WHERE r.day_id=?`).bind(dayId).all()).results;
   }
   out.vision = (await env.DB.prepare(`SELECT v.* FROM vision_items v JOIN rows r ON r.id=v.row_id WHERE r.day_id=? ORDER BY v.sort`).bind(dayId).all()).results;
+  out.snippets = (await env.DB.prepare('SELECT * FROM snippets WHERE deleted=0 ORDER BY scope, sort').all()).results;
   return out;
 }
 
@@ -308,6 +309,118 @@ async function mcDone(env, row, rowId) {
   return json({ block });
 }
 
+// ---------- テンプレ（定型文） ----------
+// scope = 'SCRIPT'（司会原稿の本文）か部門キー。書けるのは、その列（原稿）を書ける人
+const snipScopeOk = (scope) => scope === 'SCRIPT' || DEPT_KEYS.includes(scope);
+const canSnip = (user, scope) => (scope === 'SCRIPT' ? can(user, 'mc:draft') : can(user, 'edit:cell', { dept: scope }));
+
+async function snippetRoute(env, user, req, seg, m) {
+  const id = seg[2] ? decodeURIComponent(seg[2]) : null;
+  if (!id && m === 'GET') {
+    if (!can(user, 'read:all')) return err(403, '権限がありません');
+    return json({ snippets: (await env.DB.prepare('SELECT * FROM snippets WHERE deleted=0 ORDER BY scope, sort').all()).results });
+  }
+  const body = await req.json().catch(() => ({}));
+  if (id === 'apply' && m === 'POST') return applySnippet(env, user, body);
+  if (!id && m === 'POST') {
+    if (!snipScopeOk(body.scope)) return err(400, 'テンプレの種類が不正です');
+    if (!canSnip(user, body.scope)) return err(403, 'この列のテンプレは作れません');
+    const label = String(body.label || '').trim().slice(0, 80);
+    if (!label) return err(400, '名前を入れてください');
+    const nid = `s-${crypto.randomUUID().slice(0, 8)}`;
+    const mx = await env.DB.prepare('SELECT MAX(sort) AS s FROM snippets WHERE scope=?').bind(body.scope).first();
+    await env.DB.prepare('INSERT INTO snippets (id,scope,kind,label,body,sort,updated_by,updated_at) VALUES (?,?,?,?,?,?,?,?)')
+      .bind(nid, body.scope, body.kind === 'phrase' ? 'phrase' : 'block', label, String(body.body || '').slice(0, 8000), (mx?.s || 0) + 1, user.email, now()).run();
+    const snip = await env.DB.prepare('SELECT * FROM snippets WHERE id=?').bind(nid).first();
+    await hist(env, 'snippet', nid, null, null, snip, user.email).run();
+    await publish(env, await allDayIds(env), { k: 'snip', d: snip });
+    return json({ snippet: snip });
+  }
+  const cur = id && await env.DB.prepare('SELECT * FROM snippets WHERE id=?').bind(id).first();
+  if (!cur || cur.deleted) return err(404, 'テンプレがありません');
+  if (!canSnip(user, cur.scope)) return err(403, 'この列のテンプレは直せません');
+  if (body.version !== cur.version) return err(409, '他の人が先にこのテンプレを変更しました', { current: cur });
+  const ts = now();
+  if (m === 'PATCH') {
+    const label = 'label' in body ? String(body.label || '').trim().slice(0, 80) : cur.label;
+    if (!label) return err(400, '名前を入れてください');
+    const text = 'body' in body ? String(body.body || '').slice(0, 8000) : cur.body;
+    const kind = 'kind' in body ? (body.kind === 'phrase' ? 'phrase' : 'block') : cur.kind;
+    const r = await env.DB.prepare('UPDATE snippets SET label=?, body=?, kind=?, version=version+1, updated_by=?, updated_at=? WHERE id=? AND version=?').bind(label, text, kind, user.email, ts, id, cur.version).run();
+    if (!r.meta.changes) return err(409, '他の人が先にこのテンプレを変更しました');
+  } else if (m === 'DELETE') {
+    await env.DB.prepare('UPDATE snippets SET deleted=1, version=version+1, updated_by=?, updated_at=? WHERE id=? AND version=?').bind(user.email, ts, id, cur.version).run();
+  } else return err(405, 'できない操作です');
+  const snip = await env.DB.prepare('SELECT * FROM snippets WHERE id=?').bind(id).first();
+  await hist(env, 'snippet', id, null, cur, snip, user.email).run();
+  await publish(env, await allDayIds(env), { k: 'snip', d: snip });
+  return json({ snippet: snip });
+}
+
+// テンプレを、選んだ行にまとめて入れる。
+// mode = 'fill'（空のマスだけ。人が書いたものは残す）| 'replace'（置き換え。前の内容は履歴に残る）| 'append'（今の内容の後ろに足す）
+// 司会原稿は「承認待ちの原稿」として入る（本採用は承認する人が行う）
+async function applySnippet(env, user, body) {
+  const snip = await env.DB.prepare('SELECT * FROM snippets WHERE id=? AND deleted=0').bind(String(body.snippetId || '')).first();
+  if (!snip) return err(404, 'テンプレがありません');
+  if (!canSnip(user, snip.scope)) return err(403, 'この列にはまとめて入れられません');
+  const mode = ['fill', 'replace', 'append'].includes(body.mode) ? body.mode : 'fill';
+  const ids = [...new Set((Array.isArray(body.rowIds) ? body.rowIds : []).map(String))].slice(0, 200);
+  if (!ids.length) return err(400, '行を選んでください');
+  const rows = (await env.DB.prepare('SELECT id, day_id FROM rows WHERE deleted=0 AND id IN (SELECT value FROM json_each(?))').bind(JSON.stringify(ids)).all()).results;
+  if (!rows.length) return err(404, '行がありません');
+  const dayOf = Object.fromEntries(rows.map((r) => [r.id, r.day_id]));
+  const ts = now();
+  const join = (a, b) => (a ? `${a.replace(/\s+$/, '')}\n${b}` : b);
+  const st = [];
+  const changed = [];
+  let skipped = 0;
+  if (snip.scope === 'SCRIPT') {
+    const cur = Object.fromEntries((await env.DB.prepare('SELECT * FROM mc_blocks WHERE row_id IN (SELECT value FROM json_each(?))').bind(JSON.stringify(rows.map((r) => r.id))).all()).results.map((b) => [b.row_id, b]));
+    for (const r of rows) {
+      const b = cur[r.id];
+      const now_ = b ? (b.draft ?? b.adopted ?? '') : '';
+      if (mode === 'fill' && now_.trim()) { skipped++; continue; }
+      const text = mode === 'append' ? join(now_, snip.body) : snip.body;
+      st.push(env.DB.prepare(`INSERT INTO mc_blocks (row_id, adopted, adopted_version, draft, draft_by, draft_at, updated_at) VALUES (?, '', 0, ?, ?, ?, ?)
+        ON CONFLICT(row_id) DO UPDATE SET draft=excluded.draft, draft_by=excluded.draft_by, draft_at=excluded.draft_at, updated_at=excluded.updated_at`).bind(r.id, text, user.email, ts, ts));
+      st.push(env.DB.prepare('INSERT INTO mc_history (row_id, version, kind, text, by, at, note) VALUES (?,?,?,?,?,?,?)').bind(r.id, b?.adopted_version || 0, 'draft', text, user.email, ts, `テンプレ「${snip.label}」`));
+      changed.push(r.id);
+    }
+    if (st.length) await env.DB.batch(st);
+    const blocks = changed.length ? (await env.DB.prepare('SELECT * FROM mc_blocks WHERE row_id IN (SELECT value FROM json_each(?))').bind(JSON.stringify(changed)).all()).results : [];
+    await publishMany(env, blocks.map((x) => [dayOf[x.row_id], { k: 'mc', d: x }, null, null]));
+    return json({ ok: true, changed: changed.length, skipped, blocks });
+  }
+  const dept = snip.scope;
+  const cur = Object.fromEntries((await env.DB.prepare('SELECT * FROM cells WHERE dept=? AND row_id IN (SELECT value FROM json_each(?))').bind(dept, JSON.stringify(rows.map((r) => r.id))).all()).results.map((c) => [c.row_id, c]));
+  for (const r of rows) {
+    const c = cur[r.id];
+    if (mode === 'fill' && c?.body?.trim()) { skipped++; continue; }
+    const text = (mode === 'append' ? join(c?.body || '', snip.body) : snip.body).slice(0, 5000);
+    if (c && text === c.body) { skipped++; continue; }
+    st.push(c
+      ? env.DB.prepare('UPDATE cells SET body=?, version=version+1, updated_by=?, updated_at=? WHERE row_id=? AND dept=? AND version=?').bind(text, user.email, ts, r.id, dept, c.version)
+      : env.DB.prepare('INSERT OR IGNORE INTO cells (row_id,dept,body,version,updated_by,updated_at) VALUES (?,?,?,1,?,?)').bind(r.id, dept, text, user.email, ts));
+    st.push(hist(env, 'cell', `${r.id}|${dept}`, r.day_id, c ? { body: c.body, version: c.version, by: c.updated_by, at: c.updated_at } : null, { body: text, via: `テンプレ「${snip.label}」` }, user.email));
+    changed.push(r.id);
+  }
+  if (st.length) await env.DB.batch(st);
+  const cells = changed.length ? (await env.DB.prepare('SELECT * FROM cells WHERE dept=? AND row_id IN (SELECT value FROM json_each(?))').bind(dept, JSON.stringify(changed)).all()).results : [];
+  await publishMany(env, cells.map((c) => [dayOf[c.row_id], { k: 'cell', d: c }, { k: 'cell', d: guestCell(c) }, dept]));
+  if (changed.length) {
+    const dayIds = [...new Set(changed.map((id) => dayOf[id]))];
+    await notify(env, { kind: 'cell', title: `${dept} にテンプレ「${snip.label}」を${changed.length}行へ入れました`, body: snip.body.slice(0, 120), dayId: dayIds.length === 1 ? dayIds[0] : null, dept, actor: user.email });
+  }
+  return json({ ok: true, changed: changed.length, skipped, cells });
+}
+// 変更を日ごとにまとめて部屋へ送る（1件ずつ送ると接続が増えるので、日ごとに順に流す）
+async function publishMany(env, list) {
+  const byDay = {};
+  for (const [d, p, g, dept] of list) (byDay[d] ||= []).push({ p, g, dept });
+  await Promise.all(Object.entries(byDay).map(([d, items]) => liveStub(env, d).fetch('https://live/patches', { method: 'POST', body: JSON.stringify({ items }) }).catch(() => null)));
+}
+
 // ---------- 取り込み（タイムテーブル・初期原稿） ----------
 async function importBundle(env, user, b) {
   if (!b?.event?.id || !Array.isArray(b.days)) return err(400, '取り込みデータの形が違います');
@@ -316,14 +429,15 @@ async function importBundle(env, user, b) {
   let nRows = 0, nTeams = 0, nMc = 0;
   for (const t of b.teams || []) {
     nTeams++;
-    st.push(env.DB.prepare(`INSERT INTO teams (key,event_id,day_id,name,kana,members,perf_min,area,truck,bus,cat1,cat2,song,director,eyez_no,finalist_eligible,note,updated_by,updated_at)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+    st.push(env.DB.prepare(`INSERT INTO teams (key,event_id,day_id,name,kana,members,perf_min,area,truck,bus,cat1,cat2,song,director,eyez_no,show_title,show_desc,finalist_eligible,note,updated_by,updated_at)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
       ON CONFLICT(key) DO UPDATE SET day_id=excluded.day_id, name=excluded.name, members=excluded.members, perf_min=excluded.perf_min, area=excluded.area,
         truck=excluded.truck, bus=excluded.bus, cat1=excluded.cat1, cat2=excluded.cat2, finalist_eligible=excluded.finalist_eligible, note=excluded.note,
         kana=COALESCE(teams.kana, excluded.kana), song=COALESCE(teams.song, excluded.song), director=COALESCE(teams.director, excluded.director), eyez_no=COALESCE(teams.eyez_no, excluded.eyez_no),
+        show_title=COALESCE(teams.show_title, excluded.show_title), show_desc=COALESCE(teams.show_desc, excluded.show_desc),
         version=teams.version+1, updated_by=excluded.updated_by, updated_at=excluded.updated_at`)
       .bind(t.key, b.event.id, t.dayId || null, t.name, t.kana || null, t.members ?? null, t.perfMin ?? null, t.area || null, t.truck || null, t.bus || null,
-        t.cat1 || null, t.cat2 || null, t.song || null, t.director || null, t.eyezNo || null, t.finalistEligible === false ? 0 : 1, t.note || null, user.email, now()));
+        t.cat1 || null, t.cat2 || null, t.song || null, t.director || null, t.eyezNo || null, t.showTitle || null, t.showDesc || null, t.finalistEligible === false ? 0 : 1, t.note || null, user.email, now()));
   }
   for (const d of b.days) {
     st.push(env.DB.prepare('INSERT INTO days (id,event_id,date,label,sort,start_time) VALUES (?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET date=excluded.date,label=excluded.label,sort=excluded.sort,start_time=excluded.start_time')
@@ -362,18 +476,28 @@ async function importBundle(env, user, b) {
     st.push(env.DB.prepare('INSERT OR IGNORE INTO vision_items (id,row_id,sort,kind,label,image_ref,note,updated_by,updated_at) VALUES (?,?,?,?,?,?,?,?,?)')
       .bind(v.id, v.rowId, v.sort || 0, v.kind || 'graphic', v.label, v.imageRef || null, v.note || null, user.email, now()));
   }
+  let nSnip = 0;
+  for (const x of b.snippets || []) {
+    if (!x.id || !x.label || !snipScopeOk(x.scope)) continue;
+    nSnip++;
+    // 人が直したテンプレ（updated_by が 'import' 以外）は上書きしない
+    st.push(env.DB.prepare(`INSERT INTO snippets (id,scope,kind,label,body,sort,updated_by,updated_at) VALUES (?,?,?,?,?,?,'import',?)
+      ON CONFLICT(id) DO UPDATE SET scope=excluded.scope, kind=excluded.kind, label=excluded.label, body=excluded.body, sort=excluded.sort, deleted=0,
+        version=snippets.version+1, updated_at=excluded.updated_at WHERE snippets.updated_by='import'`)
+      .bind(x.id, x.scope, x.kind === 'phrase' ? 'phrase' : 'block', String(x.label).slice(0, 80), String(x.body || '').slice(0, 8000), x.sort ?? nSnip, now()));
+  }
   // 1回の batch で入れる（途中で失敗したら全部取り消され、半分だけ入った状態にならない）
   await env.DB.batch(st);
   DAY_IDS.at = 0;
   await publish(env, await allDayIds(env), { k: 'reload' }, { k: 'reload' });
-  await notify(env, { kind: 'import', title: `取り込み: ${b.source || b.event.title}`, body: `${nRows}行 / ${nTeams}団体 / 原稿${nMc}`, actor: user.email });
-  return json({ ok: true, rows: nRows, teams: nTeams, mc: nMc });
+  await notify(env, { kind: 'import', title: `取り込み: ${b.source || b.event.title}`, body: `${nRows}行 / ${nTeams}団体 / 原稿${nMc} / テンプレ${nSnip}`, actor: user.email });
+  return json({ ok: true, rows: nRows, teams: nTeams, mc: nMc, snippets: nSnip });
 }
 
 // ---------- バックアップ（R2）と復元 ----------
 // 保存先は R2（Cloudflare内・無料枠10GB）。毎時、変更があったときだけ丸ごとJSONで保存し、30日で消す。
 // Drive へは管理画面からダウンロードして置く（Worker から Google の認証を持たないため）
-const BK_TABLES = ['events', 'days', 'rows', 'cells', 'teams', 'finalists', 'mc_blocks', 'mc_history', 'vision_items', 'live_events', 'members', 'perm_groups', 'member_groups', 'notif_prefs', 'perm_audit'];
+const BK_TABLES = ['events', 'days', 'rows', 'cells', 'teams', 'finalists', 'mc_blocks', 'mc_history', 'vision_items', 'snippets', 'live_events', 'members', 'perm_groups', 'member_groups', 'notif_prefs', 'perm_audit'];
 async function fullExport(env) {
   const tables = {};
   for (const t of BK_TABLES) tables[t] = (await env.DB.prepare(`SELECT * FROM ${t}`).all()).results;
@@ -419,7 +543,7 @@ async function restoreFrom(env, user, b, dayIds) {
   const pre = await backupToR2(env, 'before-restore', true);
   if (!pre.ok) return err(400, `戻す前の保存ができないので中止しました: ${pre.error}`);
   const cols = {};
-  for (const t of ['events', 'days', 'teams', 'rows', 'cells', 'mc_blocks', 'mc_history', 'vision_items', 'finalists']) {
+  for (const t of ['events', 'days', 'teams', 'rows', 'cells', 'mc_blocks', 'mc_history', 'vision_items', 'finalists', 'snippets']) {
     cols[t] = (await env.DB.prepare(`PRAGMA table_info(${t})`).all()).results.map((c) => c.name);
   }
   const daySet = new Set(days);
@@ -451,6 +575,8 @@ async function restoreFrom(env, user, b, dayIds) {
   ins('mc_history', pick('mc_history', (x) => rowIds.has(x.row_id)));
   ins('vision_items', pick('vision_items', (x) => rowIds.has(x.row_id)));
   ins('finalists', pick('finalists', (x) => daySet.has(x.day_id)));
+  // テンプレは日に属さないので「全部の日」を戻すときだけ（消さずに上書き）
+  if (dayIds === 'all' && T.snippets) ins('snippets', T.snippets, 'id');
   st.push(hist(env, 'restore', days.join(','), null, { preBackup: pre.key }, { from: b.exportedAt, days }, user.email));
   await env.DB.batch(st);
   DAY_IDS.at = 0;
@@ -591,13 +717,15 @@ async function api(req, env, url, user) {
     return putCell(env, user, seg[2], seg[3], await req.json().catch(() => ({})));
   }
 
+  if (seg[1] === 'snippets') return snippetRoute(env, user, req, seg, m);
+
   if (seg[1] === 'teams' && seg[2] && m === 'PATCH') {
     if (!can(user, 'edit:teams')) return err(403, '団体の編集は舞台監督だけです');
     const body = await req.json().catch(() => ({}));
     const t = await env.DB.prepare('SELECT * FROM teams WHERE key=?').bind(decodeURIComponent(seg[2])).first();
     if (!t) return err(404, '団体がありません');
     if (body.version !== t.version) return err(409, '他の人が先に変更しました', { current: t });
-    const F = ['name', 'kana', 'members', 'song', 'director', 'eyez_no', 'finalist_eligible', 'note'];
+    const F = ['name', 'kana', 'members', 'song', 'director', 'eyez_no', 'show_title', 'show_desc', 'finalist_eligible', 'note'];
     const sets = [], vals = [];
     for (const f of F) if (f in body) { sets.push(`${f}=?`); vals.push(body[f] === '' ? null : body[f]); }
     if (!sets.length) return json({ team: t });

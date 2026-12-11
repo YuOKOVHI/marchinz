@@ -193,8 +193,10 @@ def main():
     bundle = dict(source=a.source or a.pdf, event=dict(id=a.event_id, title=a.title, venue=a.venue), days=days, teams=teams)
     if a.mc:
         sys.path.insert(0, __file__.rsplit('/', 1)[0])
-        from mc_apply import apply_templates
-        apply_templates(bundle, json.load(open(a.mc, encoding='utf-8')))
+        from mc_apply import apply_templates, build_snippets
+        conf = json.load(open(a.mc, encoding='utf-8'))
+        apply_templates(bundle, conf)
+        bundle['snippets'] = build_snippets(conf)
     json.dump(bundle, open(a.out, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
     n = sum(len(d['rows']) for d in days)
     print(f'{len(days)}日 / {n}行 / {len(teams)}団体 → {a.out}')

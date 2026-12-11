@@ -22,7 +22,7 @@
   // 毎時17分: 変更があればバックアップ・メール通知のまとめ送信
   "triggers": { "crons": ["17 * * * *"] },
   "vars": {
-    "APP_VERSION": "0.1.5",
+    "APP_VERSION": "0.1.6",
     "GOOGLE_CLIENT_ID": "",
     "OWNER_EMAILS": "",
     "DEV_LOGIN": "0"

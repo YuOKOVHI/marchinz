@@ -137,6 +137,7 @@ export class LiveRoom {
     const op = url.pathname.split('/').pop();
 
     if (op === 'patch') return json({ drev: await this.patch(body) });
+    if (op === 'patches') { let drev = this.data.drev; for (const it of (body.items || []).slice(0, 300)) drev = await this.patch(it); return json({ drev }); }
 
     if (op === 'kick') {
       // メンバー停止・限定リンク取り消し: その人の接続をすぐ切る

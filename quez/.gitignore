@@ -5,3 +5,4 @@ seed/private/
 *.local.json
 bridge/data/
 bridge/node_modules/
+pw/

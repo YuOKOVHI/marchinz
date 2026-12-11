@@ -70,6 +70,9 @@ const has = (k) => !!S.me && (S.me.owner || (S.me.perms || []).includes(k));
 const canEditDept = (dept) => has(`cell:${dept}`);
 const canDraft = () => has('cell:MC');
 const canApprove = () => has('mc:approve');
+// テンプレ: SCRIPT = 司会原稿の本文、ほかは部門の列
+const canSnip = (scope) => (scope === 'SCRIPT' ? canDraft() : canEditDept(scope));
+const SCOPE_LABEL = (scope) => (scope === 'SCRIPT' ? '司会原稿' : (DEPTS.find((d) => d.key === scope)?.label || scope));
 const canAdminPage = () => has('admin') || has('upload') || has('live:go');
 
 // キュー番号（LX12 GO / SQ3 スタンバイ 等）を目立たせる
@@ -214,6 +217,13 @@ function applyPatchTo(b, p, force = false) {
     case 'finalists': b.finalists = p.d; break;
     case 'vision': put('vision', p.d, (v) => v.id); (b.vision || []).sort((x, y) => x.sort - y.sort); break;
     case 'vision-del': b.vision = (b.vision || []).filter((v) => v.id !== p.id); break;
+    case 'snip': {
+      b.snippets ||= [];
+      if (p.d.deleted) { b.snippets = b.snippets.filter((x) => x.id !== p.d.id); break; }
+      put('snippets', p.d, (x) => x.id);
+      b.snippets.sort((x, y) => (x.scope < y.scope ? -1 : x.scope > y.scope ? 1 : x.sort - y.sort));
+      break;
+    }
     default: break;
   }
 }
@@ -508,7 +518,7 @@ function navFor(dayId) {
     links.push(['#/', '日の一覧']);
     if (dayId) {
       links.push([`#/day/${dayId}`, '台本'], [`#/mc/${dayId}`, '司会原稿'], [`#/live/${dayId}`, '本番'], [`#/prompter/${dayId}`, 'プロンプター'],
-        [`#/vision/${dayId}`, '送出表'], [`#/finalists/${dayId}`, 'ファイナリスト'], [`#/teams/${dayId}`, '団体'], [`#/print/${dayId}`, 'PDF']);
+        [`#/vision/${dayId}`, '送出表'], [`#/finalists/${dayId}`, 'ファイナリスト'], [`#/teams/${dayId}`, '団体'], [`#/snippets/${dayId}`, 'テンプレ'], [`#/print/${dayId}`, 'PDF']);
     }
     links.push(['#/perms', '権限']);
     if (canAdminPage()) links.push(['#/admin', '管理']);
@@ -661,14 +671,62 @@ function histBox(kind, key, use) {
   } }, h('summary', {}, 'これまでの版'), box);
   return det;
 }
+// 入力欄の上に出す「テンプレ」の道具（プルダウン・ボタン・差し込み項目）。
+// ブロック = まるごと入れる定型（置き換え／カーソル位置に足す）、ことば = ボタン1つでカーソル位置に足す短い言葉
+function insertAt(ta, text) {
+  // まだ入力欄を触っていなければ末尾に足す（カーソルが先頭にあるだけのことが多い）
+  if (!ta.dataset.touched) ta.setSelectionRange(ta.value.length, ta.value.length);
+  const s = ta.selectionStart ?? ta.value.length;
+  ta.setRangeText(text, s, ta.selectionEnd ?? s, 'end');
+  ta.focus();
+  ta.dispatchEvent(new Event('input'));
+}
+function snipBar(scope, ta, ctx) {
+  for (const ev of ['keyup', 'mouseup', 'touchend']) ta.addEventListener(ev, () => { ta.dataset.touched = '1'; });
+  const all = (S.bundle?.snippets || []).filter((x) => x.scope === scope && !x.deleted);
+  const blocks = all.filter((x) => x.kind !== 'phrase');
+  const phrases = all.filter((x) => x.kind === 'phrase');
+  const sel = h('select', { class: 'snip-sel', 'aria-label': 'テンプレを選ぶ' },
+    h('option', { value: '' }, blocks.length ? `テンプレを選ぶ（${blocks.length}）…` : 'テンプレはまだありません'),
+    blocks.map((x) => h('option', { value: x.id }, x.label)));
+  const peek = h('div', { class: 'snip-peek', hidden: true });
+  const pick = () => blocks.find((x) => x.id === sel.value);
+  sel.addEventListener('change', () => {
+    const x = pick();
+    peek.hidden = !x;
+    if (x) peek.innerHTML = ctx ? renderedHtml(x.body, ctx).html : esc(x.body);
+  });
+  const need = (fn) => (e) => { e.preventDefault(); const x = pick(); if (!x) { toast('先にプルダウンからテンプレを選んでください'); sel.focus(); return; } fn(x); };
+  const bar = h('div', { class: 'snipbar' },
+    h('div', { class: 'row-flex' }, sel,
+      h('button', { type: 'button', onclick: need((x) => { if (ta.value.trim() && !confirm('いまの内容をテンプレで置き換えますか？（前の内容は「これまでの版」に残ります）')) return; ta.value = x.body; ta.focus(); ta.dispatchEvent(new Event('input')); }) }, '置き換える'),
+      h('button', { type: 'button', onclick: need((x) => { if (!ta.dataset.touched) ta.setSelectionRange(ta.value.length, ta.value.length); const s = ta.selectionStart; insertAt(ta, (s > 0 && ta.value[s - 1] !== '\n' ? '\n' : '') + x.body); }) }, 'カーソル位置に足す'),
+      canSnip(scope) ? h('button', { type: 'button', class: 'ghost', onclick: async (e) => {
+        e.preventDefault();
+        if (!ta.value.trim()) { toast('入力欄が空です'); return; }
+        const label = prompt('テンプレの名前（プルダウンに出ます）', ''); if (!label) return;
+        try { const j = await api('/api/snippets', { method: 'POST', body: { scope, label, body: ta.value, kind: 'block' } }); applyPatchTo(S.bundle, { k: 'snip', d: j.snippet }, true); saveDayCache(S.bundle); sel.append(h('option', { value: j.snippet.id }, j.snippet.label)); blocks.push(j.snippet); toast('テンプレに保存しました'); } catch (x) { toast(x.message); }
+      } }, 'この内容をテンプレに保存') : null),
+    peek,
+    phrases.length ? h('div', { class: 'row-flex snip-phr' }, h('span', { class: 'muted small' }, 'ことば:'), phrases.map((x) => h('button', { type: 'button', class: 'chip', title: x.body, onclick: (e) => { e.preventDefault(); insertAt(ta, x.body); } }, x.label))) : null,
+    h('div', { class: 'row-flex snip-var' }, h('span', { class: 'muted small' }, '差し込み:'), VARS.map((v) => h('button', { type: 'button', class: 'chip', title: `{{${v.key}}}`, onclick: (e) => { e.preventDefault(); insertAt(ta, `{{${v.key}}}`); } }, v.label))));
+  return bar;
+}
+
 function editCell(r, dept) {
   const c = cellOf(r.id, dept);
   const label = DEPTS.find((d) => d.key === dept).label;
   openDialog((f) => {
     const ta = h('textarea', { name: 'body' }, c?.body || '');
+    const idx = S.bundle.rows.findIndex((x) => x.id === r.id);
+    const ctx = idx >= 0 ? mcCtx(r, idx, timing().live) : null;
+    const prev = h('div', { class: 'block small', hidden: true });
+    const upd = () => { const has = ta.value.includes('{{'); prev.hidden = !has || !ctx; if (has && ctx) prev.innerHTML = `<div class="text">${renderedHtml(ta.value, ctx).html}</div>`; };
+    ta.addEventListener('input', upd);
     f.append(h('h3', {}, `${label}｜${rowName(r)}`),
       h('p', { class: 'muted small' }, 'キュー番号は「LX12 スタンバイ」「LX12 GO」のように書くと強調されます。'),
-      ta,
+      canEditDept(dept) ? snipBar(dept, ta, ctx) : null,
+      ta, prev,
       c?._pending ? h('p', { class: 'small' }, h('span', { class: 'badge pend' }, '未送信'), ' この内容はまだ送っていません（端末に保存済み）') : null,
       c && !c._pending ? h('p', { class: 'muted small' }, `最終更新: ${c.updated_by || ''} ${c.updated_at ? new Date(c.updated_at).toLocaleString('ja-JP') : ''}`) : null,
       histBox('cell', `${r.id}|${dept}`, (text) => { ta.value = text; ta.focus(); }),
@@ -689,6 +747,7 @@ function editCell(r, dept) {
           }
         },
       }, '保存')));
+    upd();
   });
 }
 
@@ -746,7 +805,7 @@ async function editMc(r, i) {
     const prev = h('div', { class: 'block' });
     const upd = () => { const x = renderedHtml(ta.value, ctx); prev.innerHTML = `<div class="text">${x.html}</div>${x.missing.length ? `<p class="small muted">未入力: ${x.missing.map(esc).join('、')}</p>` : ''}`; };
     ta.addEventListener('input', upd);
-    const chips = h('div', { class: 'row-flex' }, VARS.map((v) => h('span', { class: 'chip', onclick: () => { const s = ta.selectionStart; ta.setRangeText(`{{${v.key}}}`, s, ta.selectionEnd, 'end'); ta.focus(); upd(); } }, v.label)));
+    const chips = snipBar('SCRIPT', ta, ctx);
     f.append(h('h3', {}, `司会原稿｜${rowName(r)}`),
       m.adopted ? h('div', {}, h('label', {}, `本採用の原稿（第${m.adopted_version}版）`), h('div', { class: 'block' }, h('div', { class: 'text', html: renderedHtml(m.adopted, ctx).html }))) : h('p', { class: 'muted' }, 'まだ本採用の原稿はありません。'),
       m.draft != null ? h('p', {}, h('span', { class: 'badge draft' }, '次回原稿（承認待ち）'), ` ${m.draft_by || ''}`) : null,
@@ -1027,19 +1086,115 @@ async function viewFinalists(dayId) {
 }
 
 // ---------- 団体（読み仮名・曲名・指揮者） ----------
+// ---------- テンプレ（定型文）の一覧・編集・まとめて入れる ----------
+async function viewSnippets(dayId, scopeArg) {
+  await loadDay(dayId);
+  navFor(dayId);
+  const scope = scopeArg && (scopeArg === 'SCRIPT' || DEPTS.some((d) => d.key === scopeArg)) ? scopeArg : 'SCRIPT';
+  const rows = S.bundle.rows;
+  let applyFor = null; // まとめて入れるテンプレ
+  const draw = () => {
+    const list = (S.bundle.snippets || []).filter((x) => x.scope === scope);
+    $app.innerHTML = '';
+    $app.append(dayHeader('テンプレ'));
+    $app.append(h('p', { class: 'muted small' }, 'よく使う文をテンプレにしておくと、マスや司会原稿の編集画面のプルダウン・ボタンから入れられます。「ブロック」はまるごと入れる定型、「ことば」はボタン1つで足す短い言葉です。{{team.name}} のような差し込みは、その行の団体名などに置き換わって表示されます。'));
+    $app.append(h('div', { class: 'toolbar' }, [{ key: 'SCRIPT', label: '司会原稿' }, ...DEPTS].map((d) => h('a', { class: `chip${d.key === scope ? ' on' : ''}`, href: `#/snippets/${dayId}/${d.key}` }, d.key === 'MC' ? 'MC（列）' : d.label,
+      ` ${(S.bundle.snippets || []).filter((x) => x.scope === d.key).length}`))));
+    const edit = canSnip(scope);
+    if (edit) $app.append(h('div', { class: 'row-flex' }, h('button', { class: 'primary', onclick: () => editSnippet({ scope, kind: 'block', label: '', body: '' }) }, `＋ ${SCOPE_LABEL(scope)}のテンプレを作る`), h('button', { onclick: () => editSnippet({ scope, kind: 'phrase', label: '', body: '' }) }, '＋ ことば（ボタン）を作る')));
+    if (!list.length) $app.append(h('p', { class: 'muted' }, 'この列のテンプレはまだありません。'));
+    const phr = list.filter((x) => x.kind === 'phrase');
+    if (phr.length) $app.append(h('div', { class: 'card' }, h('b', {}, 'ことば（ボタン）'), h('span', { class: 'muted small' }, '　押すと直せます'),
+      h('div', { class: 'row-flex', style: 'flex-wrap:wrap;gap:6px;margin-top:6px' }, phr.map((x) => h('button', { class: 'chip', title: x.body, onclick: () => (edit ? editSnippet(x) : null) }, x.label)))));
+    for (const x of list.filter((y) => y.kind !== 'phrase')) {
+      $app.append(h('div', { class: `card snip-card${applyFor?.id === x.id ? ' on' : ''}` },
+        h('div', { class: 'row-flex' }, h('b', {}, x.label), h('span', { class: 'badge' }, x.kind === 'phrase' ? 'ことば' : 'ブロック'), x.updated_by === 'import' ? h('span', { class: 'badge draft' }, '仮（取り込み）') : null),
+        h('div', { class: 'small snip-body' }, x.body),
+        edit ? h('div', { class: 'row-flex' },
+          x.kind !== 'phrase' ? h('button', { onclick: () => { applyFor = x; draw(); document.getElementById('apply')?.scrollIntoView({ behavior: 'smooth' }); } }, '行にまとめて入れる…') : null,
+          h('button', { onclick: () => editSnippet(x) }, '直す'),
+          h('button', { class: 'danger', onclick: async () => { if (!confirm(`テンプレ「${x.label}」を消しますか？（入れ済みの台本は変わりません）`)) return; try { const j = await api(`/api/snippets/${encodeURIComponent(x.id)}`, { method: 'DELETE', body: { version: x.version } }); applyPatchTo(S.bundle, { k: 'snip', d: j.snippet }, true); saveDayCache(S.bundle); draw(); } catch (e) { toast(e.message); } } }, '消す')) : null));
+      if (applyFor?.id === x.id) $app.append(applyPanel(x));
+    }
+  };
+  // まとめて入れる: 行を選ぶ → 入れ方を選ぶ → 入れる
+  const applyPanel = (x) => {
+    const { live } = timing();
+    const cur = (r) => (scope === 'SCRIPT' ? ((mcOf(r.id)?.draft ?? mcOf(r.id)?.adopted) || '') : (cellOf(r.id, scope)?.body || ''));
+    const boxes = rows.map((r) => h('input', { type: 'checkbox', value: r.id }));
+    const sel = (fn) => () => rows.forEach((r, i) => { boxes[i].checked = fn(r); });
+    const mode = h('select', {}, h('option', { value: 'fill' }, '空のマスだけに入れる（書いてあるものは残す）'), h('option', { value: 'append' }, 'いまの内容の後ろに足す'), h('option', { value: 'replace' }, '置き換える（前の内容は履歴に残る）'));
+    const t = h('table', { class: 'list' }, h('tr', {}, h('th', {}, ''), h('th', {}, '時刻'), h('th', {}, '行'), h('th', {}, 'いまの内容')));
+    rows.forEach((r, i) => t.append(h('tr', {}, h('td', {}, boxes[i]), h('td', { class: 'time' }, fmt(live.rows[i]?.start)), h('td', {}, rowName(r)), h('td', { class: 'small muted' }, cur(r).slice(0, 60) || '（空）'))));
+    return h('div', { class: 'card', id: 'apply' },
+      h('h3', {}, `「${x.label}」を${SCOPE_LABEL(scope)}にまとめて入れる`),
+      scope === 'SCRIPT' ? h('p', { class: 'small' }, '司会原稿は「次回原稿（承認待ち）」として入ります。本採用は承認する人が行います。') : null,
+      h('div', { class: 'row-flex' }, h('span', { class: 'muted small' }, '選ぶ:'),
+        h('button', { onclick: sel((r) => r.kind === 'team') }, '団体の行'), h('button', { onclick: sel((r) => r.kind === 'finalist') }, 'ファイナリスト枠'),
+        h('button', { onclick: sel((r) => r.kind === 'segment' || r.kind === 'break') }, '進行・休憩の行'), h('button', { onclick: sel((r) => !cur(r).trim()) }, '空の行'),
+        h('button', { onclick: sel(() => true) }, '全部'), h('button', { onclick: sel(() => false) }, '外す')),
+      t,
+      h('div', { class: 'row-flex' }, mode,
+        h('button', { onclick: () => { applyFor = null; draw(); } }, 'やめる'),
+        h('button', { class: 'primary', onclick: async () => {
+          const rowIds = boxes.filter((b) => b.checked).map((b) => b.value);
+          if (!rowIds.length) { toast('行を選んでください'); return; }
+          if (mode.value === 'replace' && !confirm(`${rowIds.length}行の内容を置き換えます。よろしいですか？`)) return;
+          try {
+            const j = await api('/api/snippets/apply', { method: 'POST', body: { snippetId: x.id, rowIds, mode: mode.value } });
+            for (const c of j.cells || []) applyPatchTo(S.bundle, { k: 'cell', d: c }, true);
+            for (const b of j.blocks || []) applyPatchTo(S.bundle, { k: 'mc', d: b }, true);
+            saveDayCache(S.bundle);
+            toast(`${j.changed}行に入れました${j.skipped ? `（${j.skipped}行は書いてあったので残しました）` : ''}`);
+            applyFor = null; draw();
+          } catch (e) { toast(e.message); }
+        } }, '入れる')));
+  };
+  const editSnippet = (x) => openDialog((f) => {
+    const label = h('input', { value: x.label || '', placeholder: x.kind === 'phrase' ? 'ボタンに出す短い名前（例: 拍手）' : 'プルダウンに出す名前（例: 団体紹介・2団体目以降）' });
+    const kind = h('select', {}, h('option', { value: 'block', selected: x.kind !== 'phrase' }, 'ブロック（まるごと入れる）'), h('option', { value: 'phrase', selected: x.kind === 'phrase' }, 'ことば（ボタンで足す）'));
+    const ta = h('textarea', { style: 'min-height:200px' }, x.body || '');
+    const sample = rows.findIndex((r) => r.kind === 'team');
+    const ctx = sample >= 0 ? mcCtx(rows[sample], sample, timing().live) : null;
+    const prev = h('div', { class: 'block small' });
+    const upd = () => { prev.innerHTML = `<div class="text">${ctx ? renderedHtml(ta.value, ctx).html : esc(ta.value)}</div>`; };
+    ta.addEventListener('input', upd);
+    f.append(h('h3', {}, x.id ? `テンプレを直す｜${SCOPE_LABEL(x.scope)}` : `テンプレを作る｜${SCOPE_LABEL(x.scope)}`),
+      h('label', {}, '名前'), label, h('label', {}, '種類'), kind,
+      h('label', {}, '本文'),
+      h('div', { class: 'row-flex snip-var' }, h('span', { class: 'muted small' }, '差し込み:'), VARS.map((v) => h('button', { type: 'button', class: 'chip', onclick: (e) => { e.preventDefault(); insertAt(ta, `{{${v.key}}}`); } }, v.label))),
+      ta, ctx ? h('label', {}, `プレビュー（例: ${rowName(rows[sample])}）`) : null, prev,
+      h('div', { class: 'dlg-actions' },
+        x.id ? h('button', { class: 'danger', onclick: async (e) => { e.preventDefault(); if (!confirm(`テンプレ「${x.label}」を消しますか？（入れ済みの台本は変わりません）`)) return; try { const j = await api(`/api/snippets/${encodeURIComponent(x.id)}`, { method: 'DELETE', body: { version: x.version } }); applyPatchTo(S.bundle, { k: 'snip', d: j.snippet }, true); saveDayCache(S.bundle); $dlg.close(); draw(); } catch (er) { toast(er.message); } } }, '消す') : null,
+        h('button', { value: 'cancel' }, 'やめる'), h('button', { class: 'primary', onclick: async (e) => {
+        e.preventDefault();
+        const body = { label: label.value, kind: kind.value, body: ta.value };
+        try {
+          const j = x.id ? await api(`/api/snippets/${encodeURIComponent(x.id)}`, { method: 'PATCH', body: { ...body, version: x.version } }) : await api('/api/snippets', { method: 'POST', body: { ...body, scope: x.scope } });
+          applyPatchTo(S.bundle, { k: 'snip', d: j.snippet }, true); saveDayCache(S.bundle); $dlg.close(); toast('保存しました'); draw();
+        } catch (err) { toast(err.message); }
+      } }, '保存')));
+    upd();
+  });
+  liveRerender = draw;
+  draw();
+}
+
 async function viewTeams(dayId) {
   await loadDay(dayId);
   navFor(dayId);
   const teams = S.bundle.teams.filter((t) => t.day_id === dayId);
   $app.innerHTML = '';
   $app.append(dayHeader('団体'));
-  $app.append(h('p', { class: 'muted small' }, '読み仮名・曲名・指揮者は司会原稿の差し込みに使います。EYEZ番号は EYEZ の団体番号（team.no）。'));
-  const t = h('table', { class: 'list' }, h('tr', {}, ['団体名', '読み仮名', '人数', '曲名', '指揮者', 'EYEZ番号', '決勝候補', ''].map((x) => h('th', {}, x))));
+  $app.append(h('p', { class: 'muted small' }, '読み仮名・曲名・指揮者・ショウタイトル・ショウの説明は司会原稿の差し込みに使います（{{team.show_title}} など）。「（サンプル）」の付いた文は仮の文です。団体から届いたら書き換えてください。EYEZ番号は EYEZ の団体番号（team.no）。'));
+  const t = h('table', { class: 'list' }, h('tr', {}, ['団体名', '読み仮名', '人数', '曲名・指揮者', 'ショウタイトル・説明', 'EYEZ番号', '決勝候補', ''].map((x) => h('th', {}, x))));
   for (const tm of teams) {
-    const inp = (k, w = 140) => h('input', { value: tm[k] ?? '', style: `width:${w}px`, disabled: !has('teams') });
-    const f = { kana: inp('kana', 180), song: inp('song', 180), director: inp('director'), eyez_no: inp('eyez_no', 80) };
-    t.append(h('tr', {}, h('td', {}, tm.name, h('div', { class: 'sub' }, [tm.cat1, tm.cat2].filter(Boolean).join(' '))), h('td', {}, f.kana), h('td', {}, tm.members ?? ''), h('td', {}, f.song), h('td', {}, f.director), h('td', {}, f.eyez_no), h('td', {}, tm.finalist_eligible ? '○' : '—'),
-      h('td', {}, has('teams') ? h('button', { onclick: async () => { try { const res = await sendOrQueue({ kind: 'team', key: `team|${tm.key}`, method: 'PATCH', path: `/api/teams/${encodeURIComponent(tm.key)}`, body: { version: tm.version, kana: f.kana.value, song: f.song.value, director: f.director.value, eyez_no: f.eyez_no.value }, label: `団体｜${tm.name}` }); if (res.ok) { applyPatchTo(S.bundle, { k: 'team', d: res.j.team }, true); saveDayCache(S.bundle); toast('保存しました'); } reload(); } catch (e) { toast(e.message); if (e.status === 409) { await onStale(dayId); reload(); } } } }, '保存') : null)));
+    const inp = (k, w = 140, ph = '') => h('input', { value: tm[k] ?? '', style: `width:${w}px`, placeholder: ph, disabled: !has('teams') });
+    const f = { kana: inp('kana', 160), song: inp('song', 170, '曲名'), director: inp('director', 170, '指揮者'), eyez_no: inp('eyez_no', 70),
+      show_title: inp('show_title', 240, 'ショウタイトル'), show_desc: h('textarea', { rows: 3, style: 'width:240px;min-height:0', placeholder: 'ショウの説明（司会が読む）', disabled: !has('teams') }, tm.show_desc ?? '') };
+    const sample = /（サンプル）/.test(`${tm.show_title || ''}${tm.show_desc || ''}`);
+    t.append(h('tr', {}, h('td', {}, tm.name, h('div', { class: 'sub' }, [tm.cat1, tm.cat2].filter(Boolean).join(' '))), h('td', {}, f.kana), h('td', {}, tm.members ?? ''), h('td', {}, f.song, f.director), h('td', {}, f.show_title, f.show_desc, sample ? h('div', {}, h('span', { class: 'badge draft' }, 'サンプル文')) : null), h('td', {}, f.eyez_no), h('td', {}, tm.finalist_eligible ? '○' : '—'),
+      h('td', {}, has('teams') ? h('button', { onclick: async () => { try { const res = await sendOrQueue({ kind: 'team', key: `team|${tm.key}`, method: 'PATCH', path: `/api/teams/${encodeURIComponent(tm.key)}`, body: { version: tm.version, kana: f.kana.value, song: f.song.value, director: f.director.value, eyez_no: f.eyez_no.value, show_title: f.show_title.value, show_desc: f.show_desc.value }, label: `団体｜${tm.name}` }); if (res.ok) { applyPatchTo(S.bundle, { k: 'team', d: res.j.team }, true); saveDayCache(S.bundle); toast('保存しました'); } reload(); } catch (e) { toast(e.message); if (e.status === 409) { await onStale(dayId); reload(); } } } }, '保存') : null)));
   }
   $app.append(t);
   liveRerender = null;
@@ -1363,6 +1518,7 @@ async function route() {
       case 'vision': return await viewVision(a);
       case 'finalists': return await viewFinalists(a);
       case 'teams': return await viewTeams(a);
+      case 'snippets': return await viewSnippets(a, b);
       case 'print': return await viewPrint(a, b);
       case 'notifications': return await viewNotifications();
       case 'admin': return await viewAdmin();

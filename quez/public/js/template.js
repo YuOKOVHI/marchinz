@@ -1,12 +1,12 @@
 // MarchinZ QUEZ — 司会原稿の差し込み（サーバとブラウザで共用）
 //
-// 書き方: {{team.name}} {{team.kana}} {{team.members}} {{team.song}} {{team.director}}
+// 書き方: {{team.name}} {{team.kana}} {{team.members}} {{team.song}} {{team.director}} {{team.show_title}} {{team.show_desc}}
 //         {{team.cat}} {{next.name}} {{next.kana}} {{day.label}} {{row.start}} {{slot}}
 // 値が無いものは【◯◯ 未入力】として目立たせ、missing に名前を返す。
 
 const LABELS = {
   'team.name': '団体名', 'team.kana': '読み仮名', 'team.members': '人数', 'team.song': '曲名',
-  'team.director': '指揮者', 'team.cat': '部門', 'next.name': '次の団体', 'next.kana': '次の団体の読み',
+  'team.director': '指揮者', 'team.cat': '部門', 'team.show_title': 'ショウタイトル', 'team.show_desc': 'ショウの説明', 'next.name': '次の団体', 'next.kana': '次の団体の読み',
   'day.label': '日', 'row.start': '開始時刻', 'row.end': '終了時刻', 'next.start': '次の開始時刻', 'slot': '枠',
 };
 
@@ -53,6 +53,8 @@ export function teamCtx(team, slotLabel) {
     members: team.members != null ? String(team.members) : '',
     song: team.song || '',
     director: team.director || '',
+    show_title: team.show_title || '',
+    show_desc: team.show_desc || '',
     cat: [team.cat1, team.cat2].filter(Boolean).join(' '),
   };
 }

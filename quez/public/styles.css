@@ -253,3 +253,13 @@ td.cell.pending { outline: 2px dashed #e08a00; outline-offset: -3px; }
 .ob-item.ob-conflict, .ob-item.ob-failed { border-color: #b3261e; background: #fff7f6; }
 .hist > div { border-top: 1px solid var(--line2); padding: 6px 0; }
 @media print { .sync { display: none; } }
+
+/* テンプレ（v0.1.6） */
+.snipbar { border: 1px solid var(--line, #ddd); border-radius: 8px; padding: 8px; margin: 6px 0; background: #fafafa; }
+.snipbar .row-flex { gap: 6px; flex-wrap: wrap; align-items: center; margin: 2px 0; }
+.snip-sel { min-width: 220px; max-width: 100%; }
+.snip-peek { white-space: pre-wrap; font-size: 13px; max-height: 140px; overflow: auto; border-left: 3px solid #999; padding: 4px 8px; margin: 4px 0; background: #fff; }
+.snipbar .chip, .snip-var .chip { font-size: 12px; padding: 2px 8px; }
+.snip-card .snip-body { white-space: pre-wrap; max-height: 9em; overflow: auto; margin: 6px 0; }
+.snip-card.on { outline: 2px solid #333; }
+@media print { .snipbar { display: none; } }
