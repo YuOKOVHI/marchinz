@@ -1086,6 +1086,42 @@ async function viewFinalists(dayId) {
 }
 
 // ---------- 団体（読み仮名・曲名・指揮者） ----------
+// 取り込みの前に「時間がどう変わるか」を見せ、まとめて変えるかを選んでもらう
+async function importWithTimeCheck(bundle) {
+  const pv = await api('/api/import/preview', { method: 'POST', body: bundle });
+  const run = async (times) => {
+    try {
+      const j = await api(`/api/import?times=${times}`, { method: 'POST', body: bundle });
+      $dlg.close();
+      toast(`取り込みました: ${j.rows}行 / ${j.teams}団体 / 原稿${j.mc} / テンプレ${j.snippets ?? 0}（時間は${times === 'keep' ? '今のまま' : 'PDFに合わせました'}）`);
+    } catch (e) { toast(e.message); }
+  };
+  openDialog((f) => {
+    f.append(h('h3', {}, '時間をまとめて変えますか？'),
+      h('p', { class: 'small' }, pv.timeChanges
+        ? `取り込むと、${pv.timeChanges}行の開始時刻・尺が変わります。下で確かめてから選んでください。人が直した行の時間は、どちらを選んでも変えません。`
+        : '時間の変わる行はありません（新しい行・人が直した行だけ）。'));
+    for (const d of pv.days) {
+      const ch = d.changes;
+      f.append(h('h4', {}, `${d.label}${d.startBefore && d.startAfter && d.startBefore !== d.startAfter ? `（開始 ${d.startBefore} → ${d.startAfter}）` : ''}`));
+      if (!ch.length && !d.missing.length) { f.append(h('p', { class: 'muted small' }, '変わりません')); continue; }
+      const t = h('table', { class: 'list small' }, h('tr', {}, ['行', '今', '取り込み後', ''].map((x) => h('th', {}, x))));
+      for (const c of ch) {
+        t.append(h('tr', {}, h('td', {}, c.title),
+          h('td', { class: 'time' }, c.before ? `${c.before.start}（${c.before.dur}分）` : '—'),
+          h('td', { class: 'time' }, `${c.after.start}（${c.after.dur}分）`),
+          h('td', {}, c.isNew ? h('span', { class: 'badge' }, '新しい行') : c.human ? h('span', { class: 'badge draft' }, `人が直した行（PDFは${c.pdf?.dur}分・変えない）`) : null)));
+      }
+      f.append(t);
+      if (d.missing.length) f.append(h('p', { class: 'small' }, `PDFに無い行（消さずに印を付けます）: ${d.missing.map((x) => x.title).join('、')}`));
+    }
+    f.append(h('div', { class: 'dlg-actions' },
+      h('button', { value: 'cancel' }, 'やめる'),
+      h('button', { onclick: (e) => { e.preventDefault(); run('keep'); } }, '時間は今のまま取り込む'),
+      h('button', { class: 'primary', onclick: (e) => { e.preventDefault(); if (pv.timeChanges && !confirm(`${pv.timeChanges}行の時間をPDFに合わせて変えます。よろしいですか？`)) return; run('apply'); } }, '時間もPDFに合わせる')));
+  });
+}
+
 // ---------- テンプレ（定型文）の一覧・編集・まとめて入れる ----------
 async function viewSnippets(dayId, scopeArg) {
   await loadDay(dayId);
@@ -1305,8 +1341,8 @@ async function viewAdmin() {
   if (has('upload')) {
     const file = h('input', { type: 'file', accept: 'application/json' });
     $app.append(h('div', { class: 'card', style: 'margin-top:12px' }, h('h3', {}, 'データの取り込み・書き出し（スケジュールの更新）'),
-      h('p', { class: 'muted small' }, 'タイムテーブルPDFから作った取り込みデータ（tools/import_timetable.py の出力JSON）を入れます。人が直した行・各列の本文・承認待ちや本採用の原稿は上書きしません。PDFから無くなった行は消さずに「PDFに無い」と印が付きます。'),
-      file, h('button', { class: 'primary', onclick: async () => { const f = file.files[0]; if (!f) return toast('ファイルを選んでください'); try { const j = await api('/api/import', { method: 'POST', body: JSON.parse(await f.text()) }); toast(`取り込みました: ${j.rows}行 / ${j.teams}団体 / 原稿${j.mc}`); } catch (e) { toast(e.message); } } }, '取り込む'),
+      h('p', { class: 'muted small' }, 'タイムテーブルPDFから作った取り込みデータ（tools/import_timetable.py の出力JSON）を入れます。取り込む前に、時間がどう変わるかを見せて「時間もPDFに合わせる／時間は今のまま」を選びます。人が直した行・各列の本文・承認待ちや本採用の原稿は上書きしません。PDFから無くなった行は消さずに「PDFに無い」と印が付きます。'),
+      file, h('button', { class: 'primary', onclick: async () => { const f = file.files[0]; if (!f) return toast('ファイルを選んでください'); try { await importWithTimeCheck(JSON.parse(await f.text())); } catch (e) { toast(e.message); } } }, '取り込む…'),
       h('div', { style: 'margin-top:10px' }, '書き出し（バックアップJSON）: ', ev.days.map((d) => h('a', { href: `/api/export/${d.id}`, style: 'margin-right:10px' }, d.label)))));
   }
   if (has('rows') || has('vision')) {

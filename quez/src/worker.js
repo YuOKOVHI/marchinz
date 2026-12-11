@@ -422,8 +422,51 @@ async function publishMany(env, list) {
 }
 
 // ---------- 取り込み（タイムテーブル・初期原稿） ----------
-async function importBundle(env, user, b) {
+// 取り込みで時刻がどう変わるかを先に見せる（まとめて変えるかは人が決める）
+const TIME_FIELDS = ['duration_min', 'fixed_start', 'absorb', 'min_duration'];
+const incomingRow = (r) => ({ id: r.id, title: r.title || '', duration_min: r.duration ?? 0, fixed_start: r.fixedStart || null, absorb: r.absorb ? 1 : 0, min_duration: r.minDuration ?? null });
+async function importPreview(env, b) {
   if (!b?.event?.id || !Array.isArray(b.days)) return err(400, '取り込みデータの形が違います');
+  const out = [];
+  for (const d of b.days) {
+    const day = await env.DB.prepare('SELECT * FROM days WHERE id=?').bind(d.id).first();
+    const cur = await rowsOf(env, d.id);
+    const byId = Object.fromEntries(cur.map((r) => [r.id, r]));
+    const before = compute(cur, { dayStart: day?.start_time });
+    const bAt = Object.fromEntries(cur.map((r, i) => [r.id, before.rows[i]]));
+    // 取り込んだ後の並び（人が足した行は今の位置のまま、PDFの行はPDFの順）
+    const merged = (d.rows || []).map((r, i) => {
+      const x = byId[r.id];
+      const inc = incomingRow(r);
+      if (x && x.updated_by !== 'import') return { ...x, sort: r.sort ?? i + 1, _human: true };
+      return { ...(x || {}), ...inc, sort: r.sort ?? i + 1, _new: !x };
+    });
+    const ids = new Set(merged.map((r) => r.id));
+    for (const r of cur) if (!ids.has(r.id) && r.origin !== 'import') merged.push(r);
+    merged.sort((x, y) => x.sort - y.sort);
+    const after = compute(merged, { dayStart: d.startTime || day?.start_time });
+    const changes = [];
+    merged.forEach((r, i) => {
+      const a = after.rows[i], o = bAt[r.id];
+      const inc = (d.rows || []).find((y) => y.id === r.id);
+      const timeDiff = byId[r.id] && inc && TIME_FIELDS.some((f) => String(byId[r.id][f] ?? '') !== String(incomingRow(inc)[f] ?? ''));
+      if (r._new || !o || o.start !== a.start || o.dur !== a.dur || timeDiff) {
+        changes.push({ id: r.id, title: r.title, isNew: !!r._new, human: !!r._human && !!timeDiff,
+          before: o ? { start: fmt(o.start), dur: o.dur } : null, after: { start: fmt(a.start), dur: a.dur },
+          pdf: inc ? { dur: inc.duration ?? 0, fixed: inc.fixedStart || null } : null });
+      }
+    });
+    const missing = cur.filter((r) => r.origin === 'import' && !(d.rows || []).some((y) => y.id === r.id)).map((r) => ({ id: r.id, title: r.title }));
+    out.push({ dayId: d.id, label: d.label, startBefore: day?.start_time || null, startAfter: d.startTime || null, changes, missing });
+  }
+  return json({ days: out, timeChanges: out.reduce((n, d) => n + d.changes.filter((c) => !c.isNew && !c.human).length, 0) });
+}
+
+async function importBundle(env, user, b, times) {
+  if (!b?.event?.id || !Array.isArray(b.days)) return err(400, '取り込みデータの形が違います');
+  // 時間をまとめて変えるかは、毎回人が選ぶ（apply=PDFの時間にする / keep=時間は今のまま）
+  if (!['apply', 'keep'].includes(times)) return err(400, '時間をまとめて変えるか選んでください（times=apply または keep）');
+  const keepTimes = times === 'keep';
   const st = [];
   st.push(env.DB.prepare('INSERT INTO events (id,title,venue) VALUES (?,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title, venue=excluded.venue').bind(b.event.id, b.event.title, b.event.venue || null));
   let nRows = 0, nTeams = 0, nMc = 0;
@@ -440,12 +483,12 @@ async function importBundle(env, user, b) {
         t.cat1 || null, t.cat2 || null, t.song || null, t.director || null, t.eyezNo || null, t.showTitle || null, t.showDesc || null, t.finalistEligible === false ? 0 : 1, t.note || null, user.email, now()));
   }
   for (const d of b.days) {
-    st.push(env.DB.prepare('INSERT INTO days (id,event_id,date,label,sort,start_time) VALUES (?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET date=excluded.date,label=excluded.label,sort=excluded.sort,start_time=excluded.start_time')
+    st.push(env.DB.prepare(`INSERT INTO days (id,event_id,date,label,sort,start_time) VALUES (?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET date=excluded.date,label=excluded.label,sort=excluded.sort${keepTimes ? '' : ',start_time=excluded.start_time'}`)
       .bind(d.id, b.event.id, d.date, d.label, d.sort || 0, d.startTime || '11:00'));
     (d.rows || []).forEach((r, i) => {
       nRows++;
       // 人が直した行（updated_by が 'import' 以外）は、題名・尺・時刻・メモを上書きしない。消した行も復活させない
-      const keepHuman = (col) => `${col}=CASE WHEN rows.updated_by='import' THEN excluded.${col} ELSE rows.${col} END`;
+      const keepHuman = (col) => (keepTimes && TIME_FIELDS.includes(col) ? `${col}=rows.${col}` : `${col}=CASE WHEN rows.updated_by='import' THEN excluded.${col} ELSE rows.${col} END`);
       st.push(env.DB.prepare(`INSERT INTO rows (id,day_id,sort,kind,title,duration_min,fixed_start,absorb,min_duration,team_key,slot_group,slot_index,inner_note,logistics,source_no,note,origin,import_missing,updated_by,updated_at)
         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'import',0,'import',?)
         ON CONFLICT(id) DO UPDATE SET sort=excluded.sort, kind=excluded.kind, team_key=excluded.team_key, slot_group=excluded.slot_group, slot_index=excluded.slot_index,
@@ -490,7 +533,7 @@ async function importBundle(env, user, b) {
   await env.DB.batch(st);
   DAY_IDS.at = 0;
   await publish(env, await allDayIds(env), { k: 'reload' }, { k: 'reload' });
-  await notify(env, { kind: 'import', title: `取り込み: ${b.source || b.event.title}`, body: `${nRows}行 / ${nTeams}団体 / 原稿${nMc} / テンプレ${nSnip}`, actor: user.email });
+  await notify(env, { kind: 'import', title: `取り込み: ${b.source || b.event.title}`, body: `${nRows}行 / ${nTeams}団体 / 原稿${nMc} / テンプレ${nSnip} / 時間: ${keepTimes ? '今のまま' : 'PDFの時間にした'}`, actor: user.email });
   return json({ ok: true, rows: nRows, teams: nTeams, mc: nMc, snippets: nSnip });
 }
 
@@ -903,7 +946,11 @@ async function api(req, env, url, user) {
   }
   if (p === '/api/import' && m === 'POST') {
     if (!can(user, 'upload')) return err(403, '取り込みには「データ更新」の権限が要ります');
-    return importBundle(env, user, await req.json().catch(() => null));
+    return importBundle(env, user, await req.json().catch(() => null), url.searchParams.get('times'));
+  }
+  if (p === '/api/import/preview' && m === 'POST') {
+    if (!can(user, 'upload')) return err(403, '取り込みには「データ更新」の権限が要ります');
+    return importPreview(env, await req.json().catch(() => null));
   }
   if (seg[1] === 'export' && seg[2] && m === 'GET') {
     if (!can(user, 'upload')) return err(403, '書き出しには「データ更新」の権限が要ります');
