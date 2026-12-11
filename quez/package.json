@@ -1,0 +1,16 @@
+{
+  "name": "marchinz-quez",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "MarchinZ QUEZ（キューズ） 舞台監督・進行台本アプリ",
+  "scripts": {
+    "dev": "wrangler dev --local --port 8787",
+    "db:local": "wrangler d1 migrations apply quez --local",
+    "test": "node --test test/*.test.mjs",
+    "check": "node --check src/worker.js && node --check src/live.js && node --check public/js/app.js"
+  },
+  "devDependencies": {
+    "wrangler": "4.173.1"
+  }
+}
