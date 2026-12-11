@@ -67,8 +67,17 @@ const canApprove = () => isDirector() || role() === 'approver';
 function cueHtml(text) {
   return esc(text).replace(/\b(LX|SQ|VIS|STR|FL|MC)\s?(\d+(?:\.\d+)?)(\s*(?:予告|スタンバイ|SB|GO|ゴー))?/g, (m, a, n, st) => {
     const go = st && /GO|ゴー/.test(st);
-    return `<span class="cue${go ? ' go' : ''}">${a}${n}${st ? ' ' + st.trim() : ''}</span>`;
+    return `<span class="cue c-${a}${go ? ' go' : ''}">${a}${n}${st ? ' ' + st.trim() : ''}</span>`;
   });
+}
+
+// 凡例（画面と印刷で同じ色）
+const KIND_LABEL = { segment: '進行', team: '団体（予選）', finalist: '決勝', break: '休憩・入替' };
+function legend(depts = DEPTS) {
+  return h('div', { class: 'legend' },
+    h('span', { class: 'lg-h' }, '行'), Object.entries(KIND_LABEL).map(([k, l]) => h('span', { class: `lg k-${k}` }, l)),
+    h('span', { class: 'lg-h' }, '部門'), depts.map((d) => h('span', { class: `lg d-${d.key}` }, d.label)),
+    h('span', { class: 'lg-h' }, 'キュー'), h('span', { class: 'cue c-LX' }, 'LX1 スタンバイ'), h('span', { class: 'cue c-LX go' }, 'LX1 GO'));
 }
 
 // ---------- データの組み立て ----------
@@ -255,14 +264,14 @@ async function viewDay(dayId) {
       S.me.dept ? h('button', { onclick: () => { S.showDepts = ['MC', S.me.dept].filter((v, i, a) => a.indexOf(v) === i); draw(); } }, '自分の列だけ') : null,
       isDirector() ? h('button', { onclick: () => addRow(dayId, rows[rows.length - 1]?.id) }, '＋ 行を追加') : null,
       h('span', { class: 'muted small' }, `終演見込み ${fmt(live.end)}${hasLive ? `（予定 ${fmt(planned.end)}）` : ''}`));
-    $app.append(tb);
+    $app.append(tb, legend(DEPTS.filter((d) => show.includes(d.key))));
     const warnRows = planned.rows.filter((r) => r.warn.length);
     if (warnRows.length) {
       $app.append(h('div', { class: 'card', style: 'border-color:var(--warn);margin-bottom:10px' },
         warnRows.map((w) => { const r = rows.find((x) => x.id === w.id); return h('div', {}, ...w.warn.map((x) => `${r.title}: ${x.type === 'late' ? `固定時刻 ${r.fixed_start} に ${fmtDur(x.min)} 遅れます` : `固定時刻 ${r.fixed_start} の前に ${fmtDur(x.min)} 空きがあります`}`)); })));
     }
     const table = h('table', { class: 'sheet' });
-    table.append(h('thead', {}, h('tr', {}, h('th', { class: 'time' }, '時刻'), h('th', {}, '内容'), ...DEPTS.filter((d) => show.includes(d.key)).map((d) => h('th', {}, d.label)))));
+    table.append(h('thead', {}, h('tr', {}, h('th', { class: 'time' }, '時刻'), h('th', {}, '内容'), ...DEPTS.filter((d) => show.includes(d.key)).map((d) => h('th', { class: `d-${d.key}` }, d.label)))));
     const tbody = h('tbody');
     rows.forEach((r, i) => {
       const T = live.rows[i], P = planned.rows[i];
@@ -279,6 +288,7 @@ async function viewDay(dayId) {
       const lg = r.logistics ? followLogistics(JSON.parse(r.logistics), P ? fmt(P.start) : null, T.start) : null;
       const titleTd = h('td', { class: 'title' },
         h('b', {}, team ? team.name : r.title),
+        r.kind !== 'team' ? h('span', { class: `kind k-${r.kind}` }, KIND_LABEL[r.kind] || r.kind) : null,
         r.kind === 'finalist' ? h('div', { class: 'sub' }, `${r.slot_group} ファイナリスト枠${r.slot_index}${team ? '' : '（予選結果で決定）'}`) : null,
         team ? h('div', { class: 'sub' }, [team.cat1, team.cat2, team.members ? `${team.members}名` : '', team.area ? `エリア${team.area}` : ''].filter(Boolean).join('・')) : null,
         r.inner_note ? h('div', { class: 'sub' }, r.inner_note) : null,
@@ -289,7 +299,7 @@ async function viewDay(dayId) {
         if (d.key === 'MC') {
           const m = mcOf(r.id);
           const ctx = mcCtx(r, i, live);
-          const td = h('td', { class: 'cell mc-cell' });
+          const td = h('td', { class: 'cell mc-cell d-MC' });
           if (m?.adopted) td.append(h('div', { html: renderedHtml(m.adopted, ctx).html }));
           if (m?.draft != null) td.append(h('div', { class: 'mc-draft' }, h('span', { class: 'badge draft' }, '次回原稿'), h('div', { html: renderedHtml(m.draft, ctx).html })));
           if (!m?.adopted && m?.draft == null) td.append(h('span', { class: 'muted' }, '—'));
@@ -299,7 +309,7 @@ async function viewDay(dayId) {
         }
         const c = cellOf(r.id, d.key);
         const ro = !canEditDept(d.key);
-        const td = h('td', { class: `cell${ro ? ' ro' : ''}`, html: c ? cueHtml(renderTpl(c.body, r, i, live)) : '' });
+        const td = h('td', { class: `cell d-${d.key}${ro ? ' ro' : ''}`, html: c ? cueHtml(renderTpl(c.body, r, i, live)) : '' });
         if (!ro) td.addEventListener('click', () => editCell(r, d.key));
         tr.append(td);
       }
@@ -438,7 +448,7 @@ async function viewMc(dayId) {
     const m = mcOf(r.id);
     if (!m || (!m.adopted && (m.draft == null || !S.withDrafts))) return;
     const ctx = mcCtx(r, i, live);
-    const b = h('div', { class: 'block', id: `b-${r.id}` }, h('h3', {}, h('span', { class: 'tm' }, fmt(live.rows[i].start)), rowName(r), m.draft != null ? h('span', { class: 'badge draft' }, '承認待ちあり') : null));
+    const b = h('div', { class: `block k-${r.kind}`, id: `b-${r.id}` }, h('h3', {}, h('span', { class: 'tm' }, fmt(live.rows[i].start)), rowName(r), m.draft != null ? h('span', { class: 'badge draft' }, '承認待ちあり') : null));
     if (m.adopted) b.append(h('div', { class: 'text', html: renderedHtml(m.adopted, ctx).html }));
     else b.append(h('p', { class: 'muted' }, '（本採用の原稿なし）'));
     if (S.withDrafts && m.draft != null) b.append(h('div', { class: 'draft' }, h('div', { class: 'lbl' }, `次回原稿（承認待ち）${m.draft_by ? '・' + m.draft_by : ''}`), h('div', { class: 'text', html: renderedHtml(m.draft, ctx).html })));
@@ -656,19 +666,25 @@ async function viewPrint(dayId, dept) {
   const d = dept || 'ALL';
   const title = kinds.find((k) => k[0] === d)?.[1] || d;
   const cols = d === 'ALL' ? DEPTS.filter((x) => x.key !== 'NOTE') : DEPTS.filter((x) => x.key === d);
-  const t = h('table', { class: 'print' }, h('thead', {}, h('tr', {}, h('th', {}, '開始'), h('th', {}, '尺'), h('th', {}, '内容'), cols.map((c) => h('th', {}, c.label)))));
+  const t = h('table', { class: `print${d === 'ALL' ? ' wide' : ''}` }, h('thead', {}, h('tr', {}, h('th', { class: 'p-time' }, '開始'), h('th', { class: 'p-dur' }, '尺'), h('th', { class: 'p-title' }, '内容'), cols.map((c) => h('th', { class: `d-${c.key}` }, c.label)))));
   const tb = h('tbody');
   rows.forEach((r, i) => {
     const vis = d === 'VIS' ? (S.bundle.vision || []).filter((v) => v.row_id === r.id).map((v) => `・${renderTpl(v.label, r, i, live)}`).join('\n') : '';
-    tb.append(h('tr', {}, h('td', {}, fmt(live.rows[i].start)), h('td', {}, `${r.duration_min}`), h('td', {}, rowName(r)),
+    tb.append(h('tr', { class: `k-${r.kind}` }, h('td', { class: 'p-time' }, fmt(live.rows[i].start), r.fixed_start ? h('div', { class: 'badge fixed' }, '固定') : null), h('td', { class: 'p-dur' }, `${r.duration_min}`), h('td', { class: 'p-title' }, h('b', {}, rowName(r)), r.kind !== 'team' ? h('div', { class: `kind k-${r.kind}` }, KIND_LABEL[r.kind] || '') : null),
       cols.map((c) => {
-        if (c.key === 'MC') { const m = mcOf(r.id); return h('td', {}, m?.adopted ? render(m.adopted, mcCtx(r, i, live)).text.slice(0, 200) : ''); }
+        if (c.key === 'MC') {
+          // 全体台本では原稿の頭だけ（全文は「MC原稿（全体）」で1冊に）
+          const m = mcOf(r.id); const src = m?.adopted || m?.draft || '';
+          const lines = render(src, mcCtx(r, i, live)).text.split('\n').filter((x) => x.trim());
+          const head = lines.slice(0, 2).join('\n') + (lines.length > 2 ? ' …' : '');
+          return h('td', { class: 'd-MC' }, !m?.adopted && src ? h('span', { class: 'badge draft' }, '案') : null, head);
+        }
         const body = renderTpl(cellOf(r.id, c.key)?.body || '', r, i, live);
-        return h('td', { html: cueHtml([body, vis].filter(Boolean).join('\n')) });
+        return h('td', { class: `d-${c.key}`, html: cueHtml([body, vis].filter(Boolean).join('\n')) });
       })));
   });
   t.append(tb);
-  $app.append(h('div', { class: 'print-only' }, h('h2', {}, `${S.bundle.day.label}　${title}`), h('p', {}, `出力 ${new Date().toLocaleString('ja-JP')}`)), t);
+  $app.append(h('div', { class: d === 'ALL' ? 'print-wide' : '' }, h('div', { class: 'print-head' }, h('h2', {}, `2026マーチング祭 横浜FINAL　${S.bundle.day.label}　${title}`), h('p', { class: 'small' }, `出力 ${new Date().toLocaleString('ja-JP')}　QUEZ`)), legend(cols), t));
   liveRerender = null;
 }
 
@@ -686,9 +702,9 @@ async function viewGuest() {
   const sel = h('select', { onchange: (e) => { sessionStorage.setItem('quez:guestDay', e.target.value); viewGuest(); } }, S.days.map((x) => h('option', { value: x.id, selected: x.id === dayId }, x.label)));
   const label = DEPTS.find((x) => x.key === scope)?.label || scope;
   $app.append(h('div', { class: 'toolbar' }, h('h2', {}, `${label}キュー（閲覧専用）`), sel, h('button', { onclick: () => window.print() }, 'PDFとして保存')));
-  const t = h('table', { class: 'print' }, h('thead', {}, h('tr', {}, h('th', {}, '開始'), h('th', {}, '尺'), h('th', {}, '内容'), h('th', {}, label))));
+  const t = h('table', { class: 'print' }, h('thead', {}, h('tr', {}, h('th', { class: 'p-time' }, '開始'), h('th', { class: 'p-dur' }, '尺'), h('th', { class: 'p-title' }, '内容'), h('th', { class: `d-${scope}` }, label))));
   const tb = h('tbody');
-  S.bundle.rows.forEach((r, i) => tb.append(h('tr', { class: S.live?.order?.[S.live.order.length - 1] === r.id ? 'now' : '' }, h('td', {}, fmt(live.rows[i].start)), h('td', {}, r.duration_min), h('td', {}, rowName(r)), h('td', { html: cueHtml(cellOf(r.id, scope)?.body || '') }))));
+  S.bundle.rows.forEach((r, i) => tb.append(h('tr', { class: `k-${r.kind}${S.live?.order?.[S.live.order.length - 1] === r.id ? ' now' : ''}` }, h('td', { class: 'p-time' }, fmt(live.rows[i].start)), h('td', { class: 'p-dur' }, r.duration_min), h('td', { class: 'p-title' }, rowName(r)), h('td', { class: `d-${scope}`, html: cueHtml(cellOf(r.id, scope)?.body || '') }))));
   t.append(tb);
   $app.append(h('div', { class: 'print-only' }, h('h2', {}, `${S.bundle.day.label}　${label}キュー`)), t);
   liveRerender = () => viewGuest();
