@@ -14,6 +14,7 @@
 - 出力に団体名などを含むため、公開リポジトリには置かない（seed/private/ は .gitignore 済み）。
 """
 import argparse
+import hashlib
 import json
 import re
 import sys
@@ -93,9 +94,11 @@ def parse(pdf_path, dates, fixes):
                 if not c[0]:
                     continue
                 no = int(c[0])
-                key = f'{md}-{no:02d}'
                 fx = fixes.get(f'{date}#{no}', {})
                 name = fx.get('name', c[3])
+                # 団体キーは「日＋団体名」から決める（PDFの番号や並びが変わっても同じ団体に同じキー）
+                # 団体名の表記を直すと別の団体扱いになるので、そのときは fixes.json の keyFrom に旧名を書く
+                key = f"{md}-{stable_id(fx.get('keyFrom', name))}"
                 members = fx.get('members', c[4])
                 perf = fx.get('perf', c[5])
                 area = fx.get('area', c[6])
@@ -126,9 +129,18 @@ def parse(pdf_path, dates, fixes):
                         finalistEligible=not re.search(r'予選ラウンドのみ|審査対象外', note or '') and c[1] not in ('エキシビジョン', 'ゲスト'),
                     ))
                 rows.append(row)
-            # 行ID・並び
+            # 行ID・並び。IDは「何行目か」ではなく中身から決める
+            # （改訂版PDFで行が増減しても、各部門のキュー・原稿・送出表・本番記録が別の行に付かないように）
+            seen = {}
             for i, r in enumerate(rows):
-                r['id'] = f'd{pi + 1}-{i + 1:03d}'
+                if r['kind'] == 'team':
+                    base = f"t-{r['teamKey']}"
+                elif r['kind'] == 'finalist':
+                    base = f"f-{stable_id(r['slotGroup'])}-{r['slotIndex']}"
+                else:
+                    base = f"s-{stable_id(r['title'])}"
+                seen[base] = seen.get(base, 0) + 1
+                r['id'] = f'd{pi + 1}-{base}' + (f'-{seen[base]}' if seen[base] > 1 else '')
                 r['sort'] = i + 1
             if rows and not rows[0].get('fixedStart'):
                 rows[0]['fixedStart'] = rows[0]['plannedStart']
@@ -138,6 +150,12 @@ def parse(pdf_path, dates, fixes):
                 startTime=rows[0]['plannedStart'] if rows else '11:00', rows=rows,
             ))
     return days, teams, warnings
+
+
+def stable_id(text):
+    """表記ゆれ（空白・全角半角）に強い短いID"""
+    norm = re.sub(r'\s+', '', nfkc(text or '')).lower()
+    return hashlib.sha1(norm.encode('utf-8')).hexdigest()[:8]
 
 
 def verify_times(days):

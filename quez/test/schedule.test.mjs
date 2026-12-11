@@ -49,3 +49,17 @@ test('差し込み: 未入力は目立たせる', () => {
   assert.equal(r.text, 'A団（【読み仮名 未入力】）');
   assert.deepEqual(r.missing, ['team.kana']);
 });
+
+test('本番: 今の行が遅れ調整枠なら縮めて固定時刻に間に合わせる', () => {
+  const rows = [R('a', 10), R('brk', 20, { absorb: 1, min_duration: 10 }), R('f', 10, { fixed_start: '10:30' })];
+  const s = liveStatus(rows, { dayStart: '10:00', actuals: { a: toMin('10:00'), brk: toMin('10:15') }, now: toMin('10:16') });
+  assert.equal(Math.round(s.remaining), 14);           // 15分に縮む → 10:30終わり（20分のままなら残り19分・固定行5分遅れ）
+  assert.equal(fmt(s.live.rows[2].start), '10:30');
+  assert.equal(s.live.rows[2].warn.length, 0);
+});
+
+test('本番: 行を飛ばしても尺がマイナスにならない', () => {
+  const rows = [R('a', 10), R('b', 10), R('c', 10)];
+  const c = compute(rows, { dayStart: '10:00', actuals: { a: toMin('10:00'), c: toMin('10:05') }, now: toMin('10:06') });
+  assert.ok(c.rows.every((r) => r.dur >= 0));
+});

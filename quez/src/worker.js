@@ -42,13 +42,13 @@ async function currentUser(req, env) {
   if (p.guest) {
     const g = await env.DB.prepare('SELECT * FROM guest_links WHERE token_hash=?').bind(p.th).first();
     if (!g || g.revoked || g.expires_at < now()) return null;
-    return { role: 'guest', scope: g.scope, label: g.label, email: `guest:${g.label || g.scope}` };
+    return { role: 'guest', scope: g.scope, label: g.label, email: `guest:${g.label || g.scope}`, tag: `g:${p.th}`, exp: Math.min(Date.parse(g.expires_at), p.exp || Infinity) };
   }
   const email = normEmail(p.email);
   const owners = String(env.OWNER_EMAILS || '').split(',').map(normEmail).filter(Boolean);
   const m = await env.DB.prepare('SELECT * FROM members WHERE email=? AND active=1').bind(email).first();
-  if (m) return { email, name: m.name || p.name || '', role: m.role, dept: m.dept || null };
-  if (owners.includes(email)) return { email, name: p.name || '', role: 'director', dept: null, owner: true };
+  if (m) return { email, name: m.name || p.name || '', role: m.role, dept: m.dept || null, tag: `u:${email}`, exp: p.exp || 0 };
+  if (owners.includes(email)) return { email, name: p.name || '', role: 'director', dept: null, owner: true, tag: `u:${email}`, exp: p.exp || 0 };
   return null; // 許可リストから外れたら既存セッションも無効
 }
 
@@ -114,9 +114,13 @@ async function dayBundle(env, user, dayId) {
   const finalists = (await env.DB.prepare('SELECT * FROM finalists WHERE day_id=?').bind(dayId).all()).results;
   const out = { day, rows, cells, finalists };
   if (user.role === 'guest') {
-    // 限定リンクには団体名だけ
+    // 限定リンクには「時刻を出すのに要る項目・団体名・自分の列」だけ。誰が書いたか（メール）、内部メモ、団体の動きは出さない
+    const ROW_PUBLIC = ['id', 'sort', 'kind', 'title', 'duration_min', 'fixed_start', 'absorb', 'min_duration', 'team_key', 'slot_group', 'slot_index'];
+    out.rows = rows.map((r) => Object.fromEntries(ROW_PUBLIC.map((k) => [k, r[k]])));
+    out.cells = cells.map((c) => ({ row_id: c.row_id, dept: c.dept, body: c.body, version: c.version }));
     out.teams = teams.map((t) => ({ key: t.key, name: t.name }));
-    out.rows = rows.map(({ logistics, note, ...r }) => r);
+    out.finalists = finalists.map((f) => ({ slot_group: f.slot_group, slot_index: f.slot_index, team_key: f.team_key }));
+    out.day = { id: day.id, label: day.label, date: day.date, start_time: day.start_time };
     return out;
   }
   out.teams = teams;
@@ -266,15 +270,17 @@ async function importBundle(env, user, b) {
       .bind(d.id, b.event.id, d.date, d.label, d.sort || 0, d.startTime || '11:00'));
     (d.rows || []).forEach((r, i) => {
       nRows++;
-      st.push(env.DB.prepare(`INSERT INTO rows (id,day_id,sort,kind,title,duration_min,fixed_start,absorb,min_duration,team_key,slot_group,slot_index,inner_note,logistics,source_no,note,updated_by,updated_at)
-        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-        ON CONFLICT(id) DO UPDATE SET sort=excluded.sort, kind=excluded.kind, title=excluded.title, duration_min=excluded.duration_min, fixed_start=excluded.fixed_start,
-          absorb=excluded.absorb, min_duration=excluded.min_duration, team_key=excluded.team_key, slot_group=excluded.slot_group, slot_index=excluded.slot_index,
-          inner_note=excluded.inner_note, logistics=excluded.logistics, source_no=excluded.source_no, note=excluded.note, deleted=0, version=rows.version+1,
-          updated_by=excluded.updated_by, updated_at=excluded.updated_at`)
+      // 人が直した行（updated_by が 'import' 以外）は、題名・尺・時刻・メモを上書きしない。消した行も復活させない
+      const keepHuman = (col) => `${col}=CASE WHEN rows.updated_by='import' THEN excluded.${col} ELSE rows.${col} END`;
+      st.push(env.DB.prepare(`INSERT INTO rows (id,day_id,sort,kind,title,duration_min,fixed_start,absorb,min_duration,team_key,slot_group,slot_index,inner_note,logistics,source_no,note,origin,import_missing,updated_by,updated_at)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'import',0,'import',?)
+        ON CONFLICT(id) DO UPDATE SET sort=excluded.sort, kind=excluded.kind, team_key=excluded.team_key, slot_group=excluded.slot_group, slot_index=excluded.slot_index,
+          logistics=excluded.logistics, source_no=excluded.source_no, origin='import', import_missing=0,
+          ${['title', 'duration_min', 'fixed_start', 'absorb', 'min_duration', 'inner_note', 'note'].map(keepHuman).join(', ')},
+          version=rows.version+1`)
         .bind(r.id, d.id, r.sort ?? i + 1, r.kind, r.title || '', r.duration ?? 0, r.fixedStart || null, r.absorb ? 1 : 0, r.minDuration ?? null,
           r.teamKey || null, r.slotGroup || null, r.slotIndex ?? null, r.innerNote || null, r.logistics ? JSON.stringify(r.logistics) : null,
-          r.no || null, r.note || null, user.email, now()));
+          r.no || null, r.note || null, now()));
       for (const [dept, text] of Object.entries(r.cells || {})) {
         if (!DEPT_KEYS.includes(dept)) continue;
         // 既にある本文は上書きしない（人が書いたものを守る）
@@ -282,18 +288,22 @@ async function importBundle(env, user, b) {
       }
       if (r.mc) {
         nMc++;
-        // 取り込みの原稿は「次回原稿（承認待ち）」として入れる。本採用済みの原稿は上書きしない
+        // 取り込みの原稿は「承認待ち」として入れる。本採用が一度でもあった行、人が出した承認待ちの原稿は置き換えない
         st.push(env.DB.prepare(`INSERT INTO mc_blocks (row_id, adopted, adopted_version, draft, draft_by, draft_at, updated_at) VALUES (?, '', 0, ?, 'import', ?, ?)
-          ON CONFLICT(row_id) DO UPDATE SET draft=excluded.draft, draft_by='import', draft_at=excluded.draft_at, updated_at=excluded.updated_at`).bind(r.id, r.mc, now(), now()));
+          ON CONFLICT(row_id) DO UPDATE SET draft=excluded.draft, draft_by='import', draft_at=excluded.draft_at, updated_at=excluded.updated_at
+          WHERE mc_blocks.adopted_version=0 AND (mc_blocks.draft IS NULL OR mc_blocks.draft_by='import')`).bind(r.id, r.mc, now(), now()));
       }
     });
-    // 取り込みに無くなった行は消さずに印だけ（人が足した行は残す）
+    // 取り込みに無くなった行は消さずに印だけ（人が足した行は対象外）
+    st.push(env.DB.prepare(`UPDATE rows SET import_missing = CASE WHEN id IN (SELECT value FROM json_each(?)) THEN 0 ELSE 1 END WHERE day_id=? AND origin='import'`)
+      .bind(JSON.stringify((d.rows || []).map((r) => r.id)), d.id));
   }
   for (const v of b.vision || []) {
     st.push(env.DB.prepare('INSERT OR IGNORE INTO vision_items (id,row_id,sort,kind,label,image_ref,note,updated_by,updated_at) VALUES (?,?,?,?,?,?,?,?,?)')
       .bind(v.id, v.rowId, v.sort || 0, v.kind || 'graphic', v.label, v.imageRef || null, v.note || null, user.email, now()));
   }
-  for (let i = 0; i < st.length; i += 80) await env.DB.batch(st.slice(i, i + 80));
+  // 1回の batch で入れる（途中で失敗したら全部取り消され、半分だけ入った状態にならない）
+  await env.DB.batch(st);
   await notify(env, { kind: 'import', title: `取り込み: ${b.source || b.event.title}`, body: `${nRows}行 / ${nTeams}団体 / 原稿${nMc}`, actor: user.email });
   return json({ ok: true, rows: nRows, teams: nTeams, mc: nMc });
 }
@@ -301,6 +311,12 @@ async function importBundle(env, user, b) {
 // ---------- 本番 ----------
 function liveStub(env, dayId) {
   return env.LIVE.get(env.LIVE.idFromName(`day:${dayId}`));
+}
+
+// 停止・取り消しした人の、開いたままの本番接続をすべての日で切る
+async function kickEverywhere(env, tag) {
+  const days = (await env.DB.prepare('SELECT id FROM days').all()).results;
+  await Promise.all(days.map((d) => liveStub(env, d.id).fetch('https://live/kick', { method: 'POST', body: JSON.stringify({ tag }) }).catch(() => null)));
 }
 
 async function liveLog(env, dayId, ev) {
@@ -321,7 +337,9 @@ async function chapters(env, dayId, streamStartMs) {
   const rows = await rowsOf(env, dayId);
   const teams = Object.fromEntries((await env.DB.prepare('SELECT key,name FROM teams').all()).results.map((t) => [t.key, t.name]));
   const fin = (await env.DB.prepare('SELECT * FROM finalists WHERE day_id=?').bind(dayId).all()).results;
-  const evs = (await env.DB.prepare("SELECT * FROM live_events WHERE day_id=? AND type='go' ORDER BY at_ms").bind(dayId).all()).results;
+  // 本番の部屋（DO）の今の記録から作る。リセット前・取り消したGO・重複は含まれない。時刻の手直しも反映される
+  const st = (await (await liveStub(env, dayId).fetch('https://live/state')).json()).state;
+  const evs = Object.entries(st.actuals || {}).map(([row_id, at_ms]) => ({ row_id, at_ms })).sort((a, b) => a.at_ms - b.at_ms);
   const lines = ['0:00 （目次作成用）'];
   for (const e of evs) {
     const r = rows.find((x) => x.id === e.row_id);
@@ -481,6 +499,7 @@ async function api(req, env, url, user) {
     }
     if (m === 'DELETE') {
       await env.DB.prepare('UPDATE members SET active=0 WHERE email=?').bind(email).run();
+      await kickEverywhere(env, `u:${email}`);
       return json({ ok: true });
     }
   }
@@ -499,6 +518,7 @@ async function api(req, env, url, user) {
     }
     if (m === 'POST' && seg[2] === 'revoke') {
       await env.DB.prepare('UPDATE guest_links SET revoked=1 WHERE token_hash=?').bind(b.token_hash).run();
+      await kickEverywhere(env, `g:${b.token_hash}`);
       return json({ ok: true });
     }
   }
@@ -518,6 +538,7 @@ async function api(req, env, url, user) {
   if (seg[1] === 'live' && seg[2]) {
     const dayId = seg[2];
     const op = seg[3] || '';
+    const isGuest = user.role === 'guest';
     if (op === 'log' && m === 'GET') {
       if (!can(user, 'read:all')) return err(403, '権限がありません');
       return json({ events: (await env.DB.prepare('SELECT * FROM live_events WHERE day_id=? ORDER BY at_ms').bind(dayId).all()).results });
@@ -529,28 +550,43 @@ async function api(req, env, url, user) {
       return json({ text: await chapters(env, dayId, ss) });
     }
     const stub = liveStub(env, dayId);
-    const fwd = (path, init = {}) => stub.fetch(`https://live/${path}`, { ...init, headers: { 'x-quez-actor': user.email, ...(init.headers || {}) } });
+    const who = { 'x-quez-actor': encodeURIComponent(user.email), 'x-quez-tag': user.tag || '', 'x-quez-guest': isGuest ? '1' : '0', 'x-quez-exp': String(user.exp || 0) };
+    const fwd = (path, init = {}) => stub.fetch(`https://live/${path}`, { ...init, headers: { ...who, ...(init.headers || {}) } });
     if (op === 'ws') return fwd('ws', { headers: { Upgrade: req.headers.get('Upgrade') || '' } });
     if (m === 'GET' && !op) return fwd('state');
+    if (isGuest) return err(403, '閲覧専用です');
     const body = await req.json().catch(() => ({}));
     if (op === 'status') {
       if (!can(user, 'live:status', { key: body.key })) return err(403, 'この状況は更新できません');
       const r = await fwd('status', { method: 'POST', body: JSON.stringify(body) });
-      await liveLog(env, dayId, { id: `s_${randomToken(8)}`, at_ms: Date.now(), source: 'app', type: `status:${body.key}`, payload: { value: body.value, by: user.email } });
+      if (r.ok) await liveLog(env, dayId, { id: `s_${randomToken(8)}`, at_ms: Date.now(), source: 'app', type: `status:${body.key}`, payload: { value: body.value, by: user.email } });
       return r;
     }
     if (!can(user, 'live:go')) return err(403, 'GOは舞台監督だけです');
     if (['go', 'undo', 'adjust', 'reset'].includes(op)) {
-      if (op === 'go' && !body.rowId) {
-        const st = await (await fwd('state')).json();
-        body.rowId = await nextRowId(env, dayId, st.state, 1);
-        if (!body.rowId) return err(400, 'これ以上次の行がありません');
+      if (op === 'go') {
+        // 「今の行」から次へ。今の行が画面と違えば 409（同時押し・二度押し対策）
+        const st = (await (await fwd('state')).json()).state;
+        const cur = st.order.length ? st.order[st.order.length - 1] : null;
+        if (!('fromRowId' in body)) body.fromRowId = cur;
+        if (!body.rowId) {
+          body.rowId = await nextRowId(env, dayId, st, 1);
+          if (!body.rowId) return err(400, 'これ以上次の行がありません');
+        }
+        body.id = body.id || `go:${body.fromRowId || 'start'}>${body.rowId}`;
+      } else {
+        body.id = body.id || `${op}_${randomToken(8)}`;
       }
-      body.id = body.id || `g_${randomToken(8)}`;
       const r = await fwd(op, { method: 'POST', body: JSON.stringify(body) });
-      if (op === 'go') await liveLog(env, dayId, { id: body.id, at_ms: body.at || Date.now(), source: 'app', type: 'go', row_id: body.rowId, payload: { by: user.email } });
-      else await liveLog(env, dayId, { id: `${op}_${randomToken(8)}`, at_ms: Date.now(), source: 'app', type: op, row_id: body.rowId || null, payload: { by: user.email } });
-      return r;
+      if (!r.ok) return r; // DOが断った操作は記録しない
+      const out = await r.json();
+      if (out.duplicate) return json(out);
+      const epoch = out.state?.epoch || 0;
+      await liveLog(env, dayId, {
+        id: op === 'go' ? `${body.id}#${epoch}#${out.state.rev}` : body.id, at_ms: op === 'go' ? (body.at || Date.now()) : Date.now(), source: 'app', type: op,
+        row_id: body.rowId || null, payload: { by: user.email, epoch },
+      });
+      return json(out);
     }
   }
   return err(404, 'not found');
@@ -570,7 +606,8 @@ async function bridge(req, env, url) {
   if (op === 'events' && req.method === 'POST') {
     // まとめて受け取り、送信IDで重複を除いて保存
     const b = await req.json().catch(() => ({}));
-    const evs = (Array.isArray(b.events) ? b.events : []).slice(0, 500);
+    // GO は /command（BRIDGE_ALLOW_GO の門）を通すこと。記録の口から GO を混ぜさせない
+    const evs = (Array.isArray(b.events) ? b.events : []).slice(0, 500).filter((e) => e && !/^go\b/i.test(String(e.type || '')));
     const st = evs.filter((e) => e && e.id && Number.isFinite(e.at_ms) && e.type).map((e) =>
       env.DB.prepare('INSERT OR IGNORE INTO live_events (id,day_id,at_ms,source,type,row_id,payload) VALUES (?,?,?,?,?,?,?)')
         .bind(String(e.id).slice(0, 80), dayId, e.at_ms, String(e.source || 'bridge').slice(0, 40), String(e.type).slice(0, 60), e.row_id || null, e.payload ? JSON.stringify(e.payload).slice(0, 4000) : null));
@@ -607,7 +644,9 @@ async function bridge(req, env, url) {
       const st = await (await fwd('state')).json();
       const rowId = await nextRowId(env, dayId, st.state, 1);
       if (!rowId) return err(400, '次の行がありません');
-      const r = await fwd('go', { method: 'POST', body: JSON.stringify({ rowId, at, id }) });
+      const fromRowId = st.state.order.length ? st.state.order[st.state.order.length - 1] : null;
+      const r = await fwd('go', { method: 'POST', body: JSON.stringify({ rowId, at, id, fromRowId }) });
+      if (!r.ok) return r;
       await liveLog(env, dayId, { id, at_ms: at, source: 'bridge-companion', type: 'go', row_id: rowId, payload: { button: b.button || null } });
       return r;
     }

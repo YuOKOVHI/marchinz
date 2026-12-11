@@ -1,4 +1,4 @@
-/* MarchinZ QUEZ（キューズ） 仮デザイン v0.1.1
+/* MarchinZ QUEZ（キューズ） 仮デザイン v0.1.2
    白背景・印刷前提（2026-12-11 優さん指示「最後はプリントするから、白背景。属性はカラーでわかりやすく」）
    - 部門＝列の色（見出しの帯・セル左の線・うすい地色）
    - 行の種類＝行の色（進行／団体／決勝／休憩・入替）
@@ -201,3 +201,10 @@ body.login { display: grid; place-items: center; min-height: 100vh; background: 
   .sheet-wrap { overflow: visible; max-height: none; border: 0; }
   .sheet thead th, .sheet td.time { position: static; }
 }
+
+/* 本番: 開始前はグレーの枠（緑は「いま進行中」だけ） / 取り消しはGOから離す / 選ばれている状況を塗る */
+.now-box.idle { background: #f4f6f9; border-color: #5d6878; } .now-box.idle .lbl { color: #5d6878; }
+.go-bar button.undo { flex: none; margin-right: 24px; }
+.stat button.on { background: var(--navy); border-color: var(--navy); color: #fff; font-weight: 700; }
+main { padding-bottom: 120px; }
+.go-bar { background: #fff; border-top: 1px solid var(--line); }

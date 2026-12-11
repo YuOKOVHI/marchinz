@@ -32,12 +32,17 @@ function toast(msg) {
   t.textContent = msg; t.classList.add('show');
   clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 2600);
 }
+// 端末に残した台本・本番の記録を消す（ログアウト・停止・取り消しのとき）
+function clearLocal() {
+  for (const k of Object.keys(localStorage)) if (k.startsWith('quez:') && k !== 'quez:pfont' && k !== 'quez:depts') localStorage.removeItem(k);
+  navigator.serviceWorker?.controller?.postMessage('logout');
+}
 async function api(path, opt = {}) {
   const init = { method: opt.method || 'GET', headers: {} };
   if (opt.body !== undefined) { init.body = JSON.stringify(opt.body); init.headers['Content-Type'] = 'application/json'; }
   if (init.method !== 'GET') init.headers['X-Quez'] = '1';
   const r = await fetch(path, init);
-  if (r.status === 401) { location.href = '/login.html'; throw new Error('401'); }
+  if (r.status === 401) { clearLocal(); location.href = '/login.html'; throw new Error('401'); }
   const j = await r.json().catch(() => ({}));
   if (!r.ok) { const e = new Error(j.error || `エラー ${r.status}`); e.status = r.status; e.data = j; throw e; }
   return j;
@@ -163,7 +168,7 @@ function connectLive(dayId) {
   S.ws = ws;
   let pingT;
   ws.onopen = () => {
-    setNet(true);
+    setNet(true); S.wsRetry = 0;
     const ping = () => ws.readyState === 1 && ws.send(JSON.stringify({ t: 'ping', c: Date.now() }));
     ping(); pingT = setInterval(ping, 20000);
   };
@@ -173,15 +178,22 @@ function connectLive(dayId) {
       const rtt = Date.now() - m.c;
       S.offset = m.serverNow + rtt / 2 - Date.now();
     }
+    if (m.t === 'bye') { S.wsDay = null; try { ws.close(); } catch { /* */ } clearLocal(); location.href = '/login.html'; return; }
     if (m.t === 'state') {
       S.live = m.state;
       localStorage.setItem(`quez:live:${dayId}`, JSON.stringify(m.state));
       onLiveChange();
     }
   };
-  ws.onclose = () => {
+  ws.onclose = (ev) => {
     clearInterval(pingT); setNet(false);
-    if (S.wsDay === dayId) setTimeout(() => S.wsDay === dayId && connectLive(dayId), 3000);
+    if (ev.code === 4003 || ev.code === 4001) {
+      // 停止・取り消し・期限切れ: 端末に残した台本も消してログイン画面へ
+      S.wsDay = null; clearLocal(); location.href = '/login.html'; return;
+    }
+    // 再接続は少しずつ間をあける（3秒→最大30秒）
+    S.wsRetry = Math.min(30000, (S.wsRetry || 1500) * 2);
+    if (S.wsDay === dayId) setTimeout(() => S.wsDay === dayId && connectLive(dayId), S.wsRetry);
   };
 }
 function setNet(ok) {
@@ -282,6 +294,7 @@ async function viewDay(dayId) {
         moved ? h('div', { class: 't-plan' }, fmt(P.start)) : null,
         h('div', { class: 't-dur' }, `${r.duration_min}分${P.shrunk ? `→${Math.round(P.dur)}` : ''}`),
         r.fixed_start ? h('span', { class: 'badge fixed' }, '固定') : null,
+        r.import_missing ? h('span', { class: 'badge warn', title: '最新のタイムテーブルに無い行です。要否を確かめてください' }, 'PDFに無い') : null,
         r.absorb ? h('span', { class: 'badge absorb', title: `下限 ${r.min_duration ?? 0}分` }, '吸収') : null,
         ...P.warn.map((w) => h('span', { class: 'badge warn' }, w.type === 'late' ? `遅れ${fmtDur(w.min)}` : `空き${fmtDur(w.min)}`)));
       if (isDirector()) { timeTd.style.cursor = 'pointer'; timeTd.addEventListener('click', () => editRow(r)); }
@@ -513,29 +526,75 @@ const AUDIENCE_STATES = ['開場前', '客入れ中', '着席完了', '入替中
 async function viewLive(dayId) {
   await loadDay(dayId);
   navFor(dayId);
-  let timer;
-  const draw = () => {
-    if (!location.hash.startsWith('#/live/')) { clearInterval(timer); return; }
+  // 画面は「状態が変わったとき」だけ組み直す。毎秒は数字の文字だけ書き換える
+  // （ボタンを毎秒作り直すと、押した瞬間に別のボタンに替わって空振りするため）
+  $app.innerHTML = '';
+  $app.append(dayHeader('本番'));
+  const grid = h('div', { class: 'live-grid' });
+  $app.append(grid);
+  const refs = {};
+  let sig = '';
+  const status = () => liveStatus(S.bundle.rows, { dayStart: S.bundle.day.start_time, actuals: actualsMin(), now: nowMinJST() });
+
+  // GOの帯は一度だけ作り、文字と押せる/押せないだけ変える
+  let sending = false;
+  const goBtn = h('button', { class: 'go' });
+  const undoBtn = h('button', { class: 'undo' }, '1つ戻す（直前のGOを取り消し）');
+  if (isDirector()) $app.append(h('div', { class: 'go-bar' }, undoBtn, goBtn));
+  const curId = () => (S.live?.order?.length ? S.live.order[S.live.order.length - 1] : null);
+  goBtn.addEventListener('click', async () => {
+    if (sending) return;
     const rows = S.bundle.rows;
-    const st = liveStatus(rows, { dayStart: S.bundle.day.start_time, actuals: actualsMin(), now: nowMinJST() });
+    const from = curId();
+    const idx = from ? rows.findIndex((r) => r.id === from) : -1;
+    const target = rows[idx + 1];
+    if (!target) return;
+    sending = true; updateGo();
+    const t0 = Date.now();
+    try {
+      await api(`/api/live/${dayId}/go`, { method: 'POST', body: { fromRowId: from, rowId: target.id, at: serverNow() } });
+    } catch (e) {
+      toast(e.status === 409 ? '他の端末で先に進んでいました。画面を最新にしました（GOは送っていません）' : e.message);
+    } finally {
+      // 応答が来ても最低1.2秒は押せない（二度押し防止）
+      setTimeout(() => { sending = false; updateGo(); }, Math.max(0, 1200 - (Date.now() - t0)));
+    }
+  });
+  undoBtn.addEventListener('click', () => {
+    const r = S.bundle.rows.find((x) => x.id === curId());
+    if (!r) return;
+    if (confirm(`「${rowName(r)}」のGOを取り消して、1つ前の行に戻しますか？`)) api(`/api/live/${dayId}/undo`, { method: 'POST', body: {} }).catch((e) => toast(e.message));
+  });
+  function updateGo() {
+    const rows = S.bundle.rows;
+    const from = curId();
+    const idx = from ? rows.findIndex((r) => r.id === from) : -1;
+    const target = rows[idx + 1];
+    goBtn.disabled = sending || !target;
+    goBtn.textContent = sending ? '送信中…' : !target ? '最後の行です' : idx < 0 ? `GO　開始：${rowName(target)}` : `次へGO　${rowName(target)}`;
+    undoBtn.disabled = sending || !from;
+  }
+
+  function render(st) {
+    const rows = S.bundle.rows;
     const cur = st.currentIndex, nxt = st.nextIndex;
     const L = st.live.rows;
-    $app.innerHTML = '';
-    $app.append(dayHeader('本番'));
+    grid.innerHTML = '';
     const left = h('div');
     if (cur >= 0) {
       const r = rows[cur];
       left.append(h('div', { class: 'now-box' }, h('div', { class: 'lbl' }, 'NOW　いま'), h('div', { class: 'name' }, rowName(r)),
         h('div', { class: 'row-flex', style: 'margin-top:10px;gap:24px' },
-          h('div', {}, h('div', { class: 'muted small' }, '残り'), h('div', { class: `big-num${st.remaining < 0 ? ' over' : ''}` }, fmtDur(st.remaining))),
-          h('div', {}, h('div', { class: 'muted small' }, '開始'), h('div', { style: 'font-size:22px;font-weight:700' }, fmt(L[cur].start, true)), h('div', { class: 'muted small' }, `尺 ${r.duration_min}分`)))));
+          h('div', {}, h('div', { class: 'muted small' }, r.absorb ? '残り（調整後）' : '残り'), refs.big = h('div', { class: 'big-num' })),
+          h('div', {}, h('div', { class: 'muted small' }, '開始'), h('div', { style: 'font-size:22px;font-weight:700' }, fmt(L[cur].start, true)), h('div', { class: 'muted small' }, `予定 ${r.duration_min}分${L[cur].shrunk ? `→${Math.round(L[cur].planEnd - L[cur].start)}分` : ''}`)))));
     } else {
-      left.append(h('div', { class: 'now-box' }, h('div', { class: 'lbl' }, 'まだ始まっていません'), h('div', { class: 'muted small' }, '開始まで'), h('div', { class: 'big-num' }, st.countdown != null ? fmtDur(st.countdown) : '—')));
+      left.append(h('div', { class: 'now-box idle' }, h('div', { class: 'lbl' }, 'まだ始まっていません'), h('div', { class: 'muted small' }, '開始まで'), refs.big = h('div', { class: 'big-num' })));
     }
     if (nxt >= 0) {
       const r = rows[nxt];
+      const vis = (S.bundle.vision || []).filter((v) => v.row_id === r.id);
       left.append(h('div', { class: 'next-box' }, h('div', { class: 'muted small' }, `NEXT　次（見込み ${fmt(L[nxt].start)}）`), h('div', { class: 'name' }, rowName(r)),
-        (S.bundle.vision || []).filter((v) => v.row_id === r.id).length ? h('div', { class: 'sub' }, 'ビジョン: ', (S.bundle.vision || []).filter((v) => v.row_id === r.id).map((v) => renderTpl(v.label, r, nxt, st.live)).join(' → ')) : null));
+        vis.length ? h('div', { class: 'sub' }, 'ビジョン: ', vis.map((v) => renderTpl(v.label, r, nxt, st.live)).join(' → ')) : null));
     }
     const up = h('ul', { class: 'upcoming' });
     for (let k = Math.max(0, cur + 1); k < Math.min(rows.length, cur + 9); k++) up.append(h('li', {}, h('span', { class: 'tm' }, fmt(L[k].start)), rowName(rows[k]), rows[k].fixed_start ? h('span', { class: 'badge fixed' }, `固定${rows[k].fixed_start}`) : null));
@@ -545,28 +604,37 @@ async function viewLive(dayId) {
       const editable = isDirector() || (role() === 'dept' && ((key === 'stream' && S.me.dept === 'STR') || (key === 'audience' && S.me.dept === 'FOH') || (key === 'vision' && S.me.dept === 'VIS')));
       const val = s[key]?.value || '';
       return h('div', { class: 'stat' }, h('div', { class: 'k' }, label), h('div', { class: 'v', style: key === 'stream' && val === 'トラブル' ? 'color:var(--warn)' : '' }, val || '—'),
-        editable ? h('div', { class: 'row-flex', style: 'margin-top:6px' }, list.map((x) => h('button', { onclick: () => api(`/api/live/${dayId}/status`, { method: 'POST', body: { key, value: x } }).catch((e) => toast(e.message)) }, x))) : null,
+        editable ? h('div', { class: 'row-flex', style: 'margin-top:6px' }, list.map((x) => h('button', { class: x === val ? 'on' : '', 'aria-pressed': x === val ? 'true' : 'false', onclick: () => api(`/api/live/${dayId}/status`, { method: 'POST', body: { key, value: x } }).catch((e) => toast(e.message)) }, x))) : null,
         s[key]?.at ? h('div', { class: 'muted small' }, `${new Date(s[key].at).toLocaleTimeString('ja-JP')} ${s[key].by || ''}`) : null);
     };
     const curVision = cur >= 0 ? (S.bundle.vision || []).filter((v) => v.row_id === rows[cur].id) : [];
     const right = h('div', {},
       h('div', { class: 'stat' }, h('div', { class: 'k' }, '遅れ（今の行の開始）'), h('div', { class: `v ${st.delayStart > 0.5 ? 'delay-plus' : st.delayStart < -0.5 ? 'delay-minus' : ''}` }, st.delayStart != null ? `${st.delayStart > 0 ? '+' : ''}${fmtDur(st.delayStart)}` : '—')),
-      h('div', { class: 'stat' }, h('div', { class: 'k' }, '終演の見込み'), h('div', { class: `v ${st.delayEnd > 0.5 ? 'delay-plus' : ''}` }, `${fmt(st.live.end)}（${st.delayEnd >= 0 ? '+' : ''}${fmtDur(st.delayEnd)}）`)),
+      h('div', { class: 'stat' }, h('div', { class: 'k' }, '終演の見込み'), refs.end = h('div', { class: 'v' })),
       statusSel('stream', STREAM_STATES, '配信'),
       statusSel('audience', AUDIENCE_STATES, '客入り・客席'),
       h('div', { class: 'stat' }, h('div', { class: 'k' }, 'ビジョン（今の行の送出）'), h('div', {}, curVision.length ? curVision.map((v) => h('div', {}, `・${renderTpl(v.label, rows[cur], cur, st.live)}`)) : h('span', { class: 'muted' }, '送出表に登録なし'))));
-    $app.append(h('div', { class: 'live-grid' }, left, right));
-    if (isDirector()) {
-      $app.append(h('div', { class: 'go-bar' },
-        h('button', { onclick: () => confirm('直前のGOを取り消しますか？') && api(`/api/live/${dayId}/undo`, { method: 'POST', body: {} }).catch((e) => toast(e.message)) }, '取り消し'),
-        h('button', { class: 'go', disabled: nxt < 0 && cur >= 0, onclick: () => api(`/api/live/${dayId}/go`, { method: 'POST', body: { rowId: rows[cur + 1]?.id, at: serverNow(), id: `g_${Date.now()}_${Math.random().toString(36).slice(2, 8)}` } }).catch((e) => toast(e.message)) }, cur < 0 ? `GO（開始：${rowName(rows[0])}）` : `次へGO（${nxt >= 0 ? rowName(rows[nxt]) : '終わり'}）`),
-        h('button', { class: 'danger', onclick: () => confirm('本番の記録をすべて消して最初に戻します（リハーサル用）。よろしいですか？') && api(`/api/live/${dayId}/reset`, { method: 'POST', body: {} }).catch((e) => toast(e.message)) }, 'リセット')));
-    }
-  };
-  liveRerender = draw;
-  draw();
+    grid.append(left, right);
+  }
+
+  function tick() {
+    if (!location.hash.startsWith(`#/live/${dayId}`)) { clearInterval(viewLive._t); return; }
+    const st = status();
+    // 分の単位で見え方が変わったときだけ組み直す（押し出しで「この先」の時刻が動いたとき等）
+    const L = st.live.rows;
+    const nsig = [S.live?.rev, S.live?.updatedAt, st.currentIndex, ...L.slice(Math.max(0, st.currentIndex), st.currentIndex + 10).map((r) => fmt(r.start))].join('|');
+    if (nsig !== sig) { sig = nsig; render(st); }
+    const big = st.currentIndex >= 0 ? st.remaining : st.countdown;
+    refs.big.textContent = big != null ? fmtDur(big) : '—';
+    refs.big.classList.toggle('over', st.currentIndex >= 0 && st.remaining < 0);
+    refs.end.textContent = `${fmt(st.live.end)}（${st.delayEnd >= 0 ? '+' : ''}${fmtDur(st.delayEnd)}）`;
+    refs.end.classList.toggle('delay-plus', st.delayEnd > 0.5);
+    updateGo();
+  }
+  liveRerender = () => { sig = ''; tick(); };
+  tick();
   clearInterval(viewLive._t);
-  viewLive._t = timer = setInterval(draw, 1000);
+  viewLive._t = setInterval(tick, 1000);
 }
 
 // ---------- 送出表（ビジョン） ----------
@@ -771,6 +839,7 @@ async function viewAdmin() {
     h('p', { class: 'muted small' }, 'タイムテーブルPDFから作った取り込みデータ（tools/import_timetable.py の出力JSON）を入れます。人が書いた各列の本文・本採用の原稿は上書きしません。原稿は「次回原稿（承認待ち）」として入ります。'),
     file, h('button', { class: 'primary', onclick: async () => { const f = file.files[0]; if (!f) return toast('ファイルを選んでください'); try { const j = await api('/api/import', { method: 'POST', body: JSON.parse(await f.text()) }); toast(`取り込みました: ${j.rows}行 / ${j.teams}団体 / 原稿${j.mc}`); } catch (e) { toast(e.message); } } }, '取り込む'),
     h('div', { style: 'margin-top:10px' }, '書き出し（バックアップJSON）: ', ev.days.map((d) => h('a', { href: `/api/export/${d.id}`, style: 'margin-right:10px' }, d.label))),
+    h('div', { style: 'margin-top:10px' }, '本番の記録のリセット（リハーサルの後に使う。GO・状況の記録をすべて消して最初に戻す）: ', ev.days.map((d) => h('button', { class: 'danger', onclick: async () => { const t = prompt(`${d.label} の本番の記録をすべて消します。元に戻せません。\n実行するなら「リセット」と入力してください。`, ''); if (t !== 'リセット') return toast('リセットしませんでした'); try { await api(`/api/live/${d.id}/reset`, { method: 'POST', body: {} }); toast(`${d.label} の本番の記録をリセットしました`); } catch (e) { toast(e.message); } } }, d.label))),
     h('div', { style: 'margin-top:10px' }, 'YouTube目次の下書き（GOの記録から。概要欄へは自動で書きません）: ', ev.days.map((d) => h('button', { onclick: async () => { const t = prompt('配信の開始時刻（例 10:58:30、日本時間）', ''); if (!t) return; const [hh, mm, ss] = t.split(':').map(Number); const base = new Date(`${d.date}T00:00:00+09:00`).getTime(); const j = await api(`/api/live/${d.id}/chapters?streamStart=${base + ((hh * 60 + mm) * 60 + (ss || 0)) * 1000}`); openDialog((f) => f.append(h('h3', {}, '目次の下書き'), h('textarea', {}, j.text), h('div', { class: 'dlg-actions' }, h('button', { value: 'cancel' }, '閉じる')))); } }, d.label)))));
   liveRerender = null;
 }
@@ -815,11 +884,7 @@ async function boot() {
   }
   localStorage.setItem('quez:me', JSON.stringify(S.me));
   document.getElementById('who').innerHTML = `${esc(S.me.name || S.me.email)}（${esc({ director: '舞台監督', dept: `部門:${S.me.dept}`, approver: '承認者', mc: 'MC', viewer: '閲覧', guest: '限定リンク' }[S.me.role] || S.me.role)}） <a href="/auth/logout">ログアウト</a>`;
-  document.querySelector('#who a')?.addEventListener('click', () => {
-    // ログアウト時は端末に残した台本も消す
-    for (const k of Object.keys(localStorage)) if (k.startsWith('quez:') && k !== 'quez:pfont' && k !== 'quez:depts') localStorage.removeItem(k);
-    navigator.serviceWorker?.controller?.postMessage('logout');
-  });
+  document.querySelector('#who a')?.addEventListener('click', clearLocal); // ログアウト時は端末に残した台本も消す
   if (role() === 'guest') document.getElementById('bell').hidden = true;
   window.addEventListener('hashchange', route);
   window.addEventListener('online', () => setNet(true));

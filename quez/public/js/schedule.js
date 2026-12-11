@@ -72,6 +72,8 @@ export function compute(rows, opt = {}) {
       let start;
       if (a != null) {
         if (i > 0 && res[i - 1].start != null) {
+          // 飛ばした行などで前の行の開始より早くGOしたときは、前の行を0分にする（マイナスにしない）
+          if (a < res[i - 1].start) res[i - 1].start = a;
           res[i - 1].end = a;
           res[i - 1].dur = a - res[i - 1].start;
         }
@@ -80,7 +82,28 @@ export function compute(rows, opt = {}) {
       } else {
         start = fixed != null ? Math.max(fixed, cursor) : cursor;
       }
+      if (i === lastActual && r.absorb) {
+        // 今の行が遅れ調整枠なら、次の固定時刻に間に合うよう縮める（後ろの調整枠が先に縮む）
+        let j = i + 1;
+        while (j < n && toMin(rows[j].fixed_start) == null) j++;
+        if (j < n) {
+          const anchor = toMin(rows[j].fixed_start);
+          let after = 0, laterCap = 0;
+          for (let k = i + 1; k < j; k++) {
+            after += res[k].dur;
+            if (rows[k].absorb) laterCap += Math.max(0, res[k].dur - (rows[k].min_duration != null ? Number(rows[k].min_duration) : 0));
+          }
+          const overflow = start + res[i].dur + after - laterCap - anchor;
+          if (overflow > 1e-9) {
+            const min = r.min_duration != null ? Number(r.min_duration) : 0;
+            const take = Math.min(Math.max(0, res[i].dur - min), overflow);
+            res[i].dur -= take;
+            res[i].shrunk += take;
+          }
+        }
+      }
       let end = start + res[i].dur;
+      if (i === lastActual) res[i].planEnd = end; // 縮めた後の「この行の終わる予定」（残り時間の計算用）
       if (i === lastActual && now != null) end = Math.max(end, now);
       res[i].start = start;
       res[i].end = end;
@@ -143,7 +166,7 @@ export function liveStatus(rows, opt = {}) {
     const L = live.rows[cur];
     const P = planned.rows[cur];
     out.delayStart = L.start - P.start;                       // 今の行が何分遅れて始まったか
-    out.remaining = now != null ? (L.start + rows[cur].duration_min) - now : null; // 残り（マイナス=押している）
+    out.remaining = now != null ? (L.planEnd ?? (L.start + rows[cur].duration_min)) - now : null; // 残り（マイナス=押している。調整枠は縮めた後の尺）
   } else {
     const first = planned.rows[0];
     out.countdown = now != null && first ? first.start - now : null;
