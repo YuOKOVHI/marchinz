@@ -1,0 +1,6 @@
+# 画面のファイル（Worker を通さず配る＝無料枠のリクエスト数に入らない）にも安全のためのヘッダーを付ける
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: same-origin
+  X-Frame-Options: DENY
+  Permissions-Policy: camera=(), microphone=(), geolocation=()

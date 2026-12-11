@@ -2,6 +2,7 @@
 import { compute, liveStatus, fmt, fmtDur, toMin, followLogistics, DEPTS } from './schedule.js';
 import { render, teamCtx, VARS } from './template.js';
 import { PERM_SECTIONS, PERMS, permLabel, effectivePerms } from './perms.js';
+import * as OB from './outbox.js';
 
 const $app = document.getElementById('app');
 const $dlg = document.getElementById('dlg');
@@ -143,37 +144,137 @@ function renderedHtml(src, ctx) {
 }
 
 // ---------- 読み込み ----------
-async function loadDay(dayId, { quiet } = {}) {
-  const key = `quez:day:${dayId}`;
+// 台本一式（その日）をサーバから読むのは「端末に無いとき」「部屋から取り直してと言われたとき」だけ。
+// ふだんは端末に保存した台本を使い、変わった分は WebSocket で届く（定期的にD1を読みに行かない＝無料枠を守る）
+function saveDayCache(b) {
+  if (!b?.day) return;
+  try { localStorage.setItem(`quez:day:${b.day.id}`, JSON.stringify({ at: Date.now(), b })); } catch { /* 端末の容量 */ }
+}
+let cacheT = null;
+function saveDayCacheSoon(b) { clearTimeout(cacheT); cacheT = setTimeout(() => saveDayCache(b), 800); }
+function readDayCache(dayId) { try { return JSON.parse(localStorage.getItem(`quez:day:${dayId}`) || 'null')?.b || null; } catch { return null; } }
+async function fetchDay(dayId) {
+  S.loadingDay = dayId; S.patchBuf = [];
   try {
-    S.bundle = await api(`/api/day/${dayId}`);
-    localStorage.setItem(key, JSON.stringify({ at: Date.now(), b: S.bundle }));
+    const b = await api(`/api/day/${dayId}`);
+    // 読み直している間に届いた変更を足す
+    for (const x of S.patchBuf) if (x.drev > (b.drev ?? 0)) { applyPatchTo(b, x.p); b.drev = x.drev; }
+    return b;
+  } finally { S.loadingDay = null; S.patchBuf = []; }
+}
+async function loadDay(dayId, { quiet, force } = {}) {
+  if (!force && S.bundle?.day?.id === dayId) { S.day = dayId; connectLive(dayId); return; }
+  const cached = readDayCache(dayId);
+  if (!force && cached?.depoch) {
+    // 端末の台本で表示し、足りない変更は再接続のときに部屋から受け取る
+    S.bundle = cached; S.day = dayId; overlayPending(); connectLive(dayId); return;
+  }
+  try {
+    S.bundle = await fetchDay(dayId);
+    overlayPending();
+    saveDayCache(S.bundle);
   } catch (e) {
     if (e.status === 401 || e.status === 403) throw e;
-    const cached = JSON.parse(localStorage.getItem(key) || 'null');
     if (!cached) throw e;
-    S.bundle = cached.b;
+    S.bundle = cached; overlayPending();
     if (!quiet) toast('通信できないため、端末に保存した台本を表示しています');
   }
   S.day = dayId;
   connectLive(dayId);
 }
 
+// ---------- 届いた変更を台本に足す ----------
+function upsertBy(list, item, keyOf) {
+  const i = list.findIndex((x) => keyOf(x) === keyOf(item));
+  if (i < 0) { list.push(item); return true; }
+  if (list[i]._pending) return false; // 自分の未送信を表示中（送ったときに衝突を確かめる）
+  if ((list[i].version ?? 0) > (item.version ?? 0)) return false;
+  list[i] = item; return true;
+}
+// force: 自分の書き込みが通ったときの結果（未送信の印を外して置き換える）
+function applyPatchTo(b, p, force = false) {
+  if (!b || !p) return;
+  const put = (name, item, keyOf) => {
+    b[name] ||= [];
+    if (force) { const i = b[name].findIndex((x) => keyOf(x) === keyOf(item)); if (i >= 0) b[name][i] = item; else b[name].push(item); return; }
+    upsertBy(b[name], item, keyOf);
+  };
+  switch (p.k) {
+    case 'cell': put('cells', p.d, (c) => `${c.row_id}|${c.dept}`); break;
+    case 'row': {
+      b.rows ||= [];
+      if (p.d.deleted) { b.rows = b.rows.filter((r) => r.id !== p.d.id); break; }
+      put('rows', p.d, (r) => r.id);
+      b.rows.sort((x, y) => x.sort - y.sort);
+      break;
+    }
+    case 'rows': b.rows = p.d.filter((r) => !r.deleted); break;
+    case 'mc': put('mc', p.d, (m) => m.row_id); break;
+    case 'team': put('teams', p.d, (t) => t.key); break;
+    case 'finalists': b.finalists = p.d; break;
+    case 'vision': put('vision', p.d, (v) => v.id); (b.vision || []).sort((x, y) => x.sort - y.sort); break;
+    case 'vision-del': b.vision = (b.vision || []).filter((v) => v.id !== p.id); break;
+    default: break;
+  }
+}
+async function onPatches(dayId, list) {
+  for (const x of list) if (x.p?.k === 'notif') onNotif(x.p.d);
+  if (S.loadingDay === dayId) { S.patchBuf.push(...list); return; }
+  const inMem = S.bundle?.day?.id === dayId;
+  const b = inMem ? S.bundle : readDayCache(dayId);
+  if (!b) return;
+  let changed = false;
+  for (const x of list) {
+    if (b.drev != null && x.drev <= b.drev) continue; // もう持っている
+    if (b.drev != null && x.drev > b.drev + 1) return onStale(dayId); // 抜けがある → 取り直す
+    if (x.p?.k === 'reload') return onStale(dayId);
+    applyPatchTo(b, x.p); b.drev = x.drev; changed = true;
+  }
+  if (!changed) return;
+  if (inMem) { saveDayCacheSoon(b); scheduleRerender(); } else saveDayCache(b);
+}
+async function onStale(dayId) {
+  if (S.bundle?.day?.id !== dayId) { localStorage.removeItem(`quez:day:${dayId}`); return; }
+  try { S.bundle = await fetchDay(dayId); overlayPending(); saveDayCache(S.bundle); scheduleRerender(); } catch { /* オフラインなら次の接続で */ }
+}
+// 画面の描き直し（入力中は待つ。印刷画面は動かさない）
+let rrT = null;
+function scheduleRerender() {
+  clearTimeout(rrT);
+  rrT = setTimeout(() => {
+    const a = document.activeElement;
+    if (a && $app.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) { a.addEventListener('blur', scheduleRerender, { once: true }); return; }
+    const view = (location.hash || '#/').split('/')[1];
+    if (view === 'print') return;
+    const y = window.scrollY;
+    if (liveRerender) liveRerender();
+    else if (['mc', 'prompter', 'vision', 'finalists', 'teams'].includes(view)) route();
+    else return;
+    window.scrollTo(0, y);
+  }, 250);
+}
+
 // 本番の同期（WebSocket。切れたら再接続し、その間は手元の時計で動く）
+// 同じ回線で、台本の変更（patch）と通知も受け取る
 function connectLive(dayId) {
   if (S.wsDay === dayId && S.ws && S.ws.readyState <= 1) return;
   try { S.ws?.close(); } catch { /* */ }
   S.wsDay = dayId;
-  const cached = JSON.parse(localStorage.getItem(`quez:live:${dayId}`) || 'null');
-  if (cached) S.live = cached;
+  const cachedLive = JSON.parse(localStorage.getItem(`quez:live:${dayId}`) || 'null');
+  if (cachedLive) S.live = cachedLive;
+  const b = S.bundle?.day?.id === dayId ? S.bundle : readDayCache(dayId);
+  const q = b?.depoch && b.drev != null ? `?since=${b.drev}&e=${encodeURIComponent(b.depoch)}` : '';
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-  const ws = new WebSocket(`${proto}://${location.host}/api/live/${dayId}/ws`);
+  const ws = new WebSocket(`${proto}://${location.host}/api/live/${dayId}/ws${q}`);
   S.ws = ws;
   let pingT;
   ws.onopen = () => {
     setNet(true); S.wsRetry = 0;
+    // 時刻合わせ: つないだ直後と、そのあと60秒ごと
     const ping = () => ws.readyState === 1 && ws.send(JSON.stringify({ t: 'ping', c: Date.now() }));
-    ping(); pingT = setInterval(ping, 20000);
+    ping(); pingT = setInterval(ping, 60000);
+    if (!b) syncNotif(); // 台本を持っていない部屋では、切れていた間の通知を取りに行く
+    flushOutbox();
   };
   ws.onmessage = (ev) => {
     const m = JSON.parse(ev.data);
@@ -187,6 +288,9 @@ function connectLive(dayId) {
       localStorage.setItem(`quez:live:${dayId}`, JSON.stringify(m.state));
       onLiveChange();
     }
+    if (m.t === 'patch') onPatches(dayId, [{ drev: m.drev, p: m.p }]);
+    if (m.t === 'patches') onPatches(dayId, m.list.map((x) => ({ drev: x.drev, p: x.p })));
+    if (m.t === 'stale') onStale(dayId);
   };
   ws.onclose = (ev) => {
     clearInterval(pingT); setNet(false);
@@ -204,8 +308,193 @@ function setNet(ok) {
   n.className = `net ${ok ? 'ok' : 'off'}`;
   n.title = ok ? '同期中' : '同期が切れています（手元の時計で動作中）';
 }
+
+// ---------- 未送信の書き込み（電波が無いとき端末に貯め、つながったら送る） ----------
+S.outbox = [];
+const isNetErr = (e) => !e.status;
+async function refreshOutbox() {
+  try { S.outbox = (await OB.all()).filter((e) => e.email === S.me?.email); } catch { S.outbox = []; }
+  updateSyncBadge();
+}
+function updateSyncBadge() {
+  const el = document.getElementById('sync');
+  if (!el) return;
+  const pend = S.outbox.filter((e) => e.status === 'pending').length;
+  const bad = S.outbox.length - pend;
+  el.hidden = !S.outbox.length;
+  el.className = `sync${bad ? ' bad' : ''}`;
+  el.textContent = bad ? `要確認 ${bad}${pend ? `・未送信 ${pend}` : ''}` : `未送信 ${pend}`;
+  el.title = bad ? '他の人が先に変えた書き込みがあります。押して選んでください（あなたの入力は消えていません）' : '端末に保存してあります。電波が戻ると自動で送ります';
+}
+// 端末に貯めた書き込みを、画面の台本に重ねて表示する
+function overlayOne(b, e) {
+  if (!b) return;
+  const [kind, a, c] = e.key.split('|');
+  if (kind === 'cell') {
+    if (!(b.rows || []).some((r) => r.id === a)) return;
+    b.cells ||= [];
+    const i = b.cells.findIndex((x) => x.row_id === a && x.dept === c);
+    const cur = i >= 0 ? b.cells[i] : { row_id: a, dept: c };
+    const next = { ...cur, body: e.body.body, version: e.body.version, _pending: e.status || 'pending' };
+    if (i >= 0) b.cells[i] = next; else b.cells.push(next);
+  } else if (kind === 'row') {
+    const r = (b.rows || []).find((x) => x.id === a);
+    if (r) { const { version, ...f } = e.body; Object.assign(r, f, { absorb: f.absorb ? 1 : 0, _pending: e.status || 'pending' }); }
+  } else if (kind === 'team') {
+    const t = (b.teams || []).find((x) => x.key === a);
+    if (t) { const { version, ...f } = e.body; Object.assign(t, f, { _pending: e.status || 'pending' }); }
+  } else if (kind === 'mc') {
+    if (!(b.rows || []).some((r) => r.id === a)) return;
+    b.mc ||= [];
+    let m = b.mc.find((x) => x.row_id === a);
+    if (!m) { m = { row_id: a, adopted: '', adopted_version: 0 }; b.mc.push(m); }
+    Object.assign(m, { draft: e.body.text, draft_by: S.me?.email, _pending: e.status || 'pending' });
+  }
+}
+function overlayPending() { for (const e of S.outbox) overlayOne(S.bundle, e); }
+// 書き込み: 送れたらそのまま返す。電波が無ければ端末に貯めて「未送信」にする（入力は消えない）
+async function sendOrQueue(op) {
+  const queuedSame = S.outbox.some((e) => e.key === op.key);
+  if (navigator.onLine && !queuedSame) {
+    try { return { ok: true, j: await api(op.path, { method: op.method, body: op.body }) }; } catch (e) { if (!isNetErr(e)) throw e; }
+  }
+  // 同じものが既に未送信なら、それにまとめる（順番が入れ替わって自分の書き込み同士がぶつからないように）
+  await OB.add({ kind: op.kind, key: op.key, method: op.method, path: op.path, body: op.body, label: op.label, email: S.me.email });
+  await refreshOutbox();
+  overlayOne(S.bundle, { key: op.key, body: op.body });
+  saveDayCache(S.bundle);
+  if (navigator.onLine) flushOutbox();
+  else toast('電波が無いため端末に保存しました。つながったら自動で送ります（未送信）');
+  return { ok: false, queued: true };
+}
+function applyResult(kind, j) {
+  const d = j.cell || j.row || j.team || j.block;
+  if (d && S.bundle) applyPatchTo(S.bundle, { k: kind === 'cell' ? 'cell' : kind === 'row' ? 'row' : kind === 'team' ? 'team' : 'mc', d }, true);
+}
+let flushing = false;
+async function flushOutbox() {
+  if (flushing || !S.me || role() === 'guest' || !navigator.onLine) return;
+  flushing = true;
+  let sent = 0, newBad = 0;
+  try {
+    for (const e of (await OB.all()).filter((x) => x.email === S.me.email && x.status === 'pending')) {
+      try {
+        const j = await api(e.path, { method: e.method, body: e.body });
+        await OB.del(e.id); sent++;
+        applyResult(e.kind, j);
+      } catch (err) {
+        if (isNetErr(err) || err.status === 401) break; // まだつながらない → あとでもう一度
+        if (err.status === 409) { e.status = 'conflict'; e.current = err.data?.current ?? err.data?.block ?? null; } else { e.status = 'failed'; e.error = err.message; }
+        newBad++;
+        await OB.put(e);
+      }
+    }
+  } catch { /* IndexedDB が使えない端末 */ } finally { flushing = false; }
+  await refreshOutbox();
+  overlayPending();
+  if (sent || newBad) { saveDayCache(S.bundle); scheduleRerender(); }
+  if (sent) toast(`未送信だった書き込み ${sent}件を送りました`);
+  if (newBad) setTimeout(() => toast('他の人が先に変えた書き込みがあります。上の「要確認」から選んでください'), 2700);
+}
+const FIELD_LABEL = { title: '内容', duration_min: '尺（分）', fixed_start: '固定時刻', absorb: '吸収', min_duration: '下限', inner_note: '行メモ', note: '備考', kana: '読み仮名', song: '曲名', director: '指揮者', eyez_no: 'EYEZ番号' };
+function mineText(e) {
+  if (e.kind === 'cell') return e.body.body ?? '';
+  if (e.kind === 'mc') return e.body.text ?? '';
+  return Object.entries(e.body).filter(([k]) => k !== 'version').map(([k, v]) => `${FIELD_LABEL[k] || k}: ${v ?? ''}`).join('\n');
+}
+function theirsText(e) {
+  const c = e.current;
+  if (!c) return '';
+  if (e.kind === 'cell') return c.body ?? '';
+  if (e.kind === 'mc') return c.draft ?? c.adopted ?? '';
+  return Object.keys(e.body).filter((k) => k !== 'version').map((k) => `${FIELD_LABEL[k] || k}: ${c[k] ?? ''}`).join('\n') + (c.updated_by ? `\n（${c.updated_by}）` : '');
+}
+function openOutboxDialog() {
+  openDialog((f) => {
+    f.append(h('h3', {}, '未送信・要確認の書き込み'),
+      h('p', { class: 'muted small' }, 'あなたの入力は、ここで選ぶまで消えません。未送信は電波が戻ると自動で送ります。'));
+    if (!S.outbox.length) f.append(h('p', {}, '未送信の書き込みはありません。'));
+    for (const e of S.outbox) {
+      const editable = e.kind === 'cell' || e.kind === 'mc';
+      const ta = editable ? h('textarea', {}, mineText(e)) : h('div', { class: 'block small', style: 'white-space:pre-wrap' }, mineText(e));
+      const st = { pending: '未送信', conflict: '他の人が先に変更', failed: '送れません' }[e.status];
+      f.append(h('div', { class: `ob-item ob-${e.status}` },
+        h('div', {}, h('b', {}, e.label || e.key), ' ', h('span', { class: `badge ${e.status === 'pending' ? 'pend' : 'warn'}` }, st), h('span', { class: 'muted small' }, ` ${new Date(e.createdAt).toLocaleString('ja-JP')}`)),
+        e.status === 'failed' ? h('p', { class: 'small' }, `理由: ${e.error || ''}`) : null,
+        h('label', {}, editable ? 'あなたの入力（ここで直せます）' : 'あなたの入力'), ta,
+        e.status === 'conflict' ? h('div', {}, h('label', {}, 'いまの内容（他の人が保存したもの）'), h('div', { class: 'block small', style: 'white-space:pre-wrap' }, theirsText(e) || '（空）')) : null,
+        h('div', { class: 'dlg-actions' },
+          h('button', { onclick: (ev) => { ev.preventDefault(); navigator.clipboard?.writeText(editable ? ta.value : mineText(e)).then(() => toast('コピーしました'), () => toast('コピーできませんでした')); } }, '自分の入力をコピー'),
+          e.status !== 'pending' ? h('button', {
+            class: 'danger', onclick: async (ev) => {
+              ev.preventDefault();
+              if (!confirm('あなたの入力を捨てて、いまの内容にします。よろしいですか？（コピーしておくと安心です）')) return;
+              await OB.del(e.id); await refreshOutbox();
+              if (e.current) applyPatchTo(S.bundle, { k: e.kind === 'cell' ? 'cell' : e.kind === 'mc' ? 'mc' : e.kind, d: e.current }, true);
+              else if (S.day) await onStale(S.day);
+              saveDayCache(S.bundle); scheduleRerender(); openOutboxDialog();
+            },
+          }, e.status === 'conflict' ? 'いまの内容にする（自分の入力は捨てる）' : 'この書き込みを捨てる') : null,
+          h('button', {
+            class: 'primary', onclick: async (ev) => {
+              ev.preventDefault();
+              if (editable) { if (e.kind === 'cell') e.body.body = ta.value; else e.body.text = ta.value; }
+              if (e.status === 'conflict') {
+                // 相手の版を元にして、自分の内容で上書きする
+                if (e.kind === 'mc') e.body.base = e.current?.draft_at ?? null; else e.body.version = e.current?.version ?? 0;
+              }
+              e.status = 'pending'; delete e.error; delete e.current;
+              await OB.put(e); await refreshOutbox(); overlayOne(S.bundle, e);
+              if (!navigator.onLine) { toast('まだ電波がありません。つながったら送ります'); openOutboxDialog(); return; }
+              await flushOutbox(); openOutboxDialog();
+            },
+          }, e.status === 'conflict' ? '自分の内容で上書きする' : '今すぐ送る'))));
+    }
+    f.append(h('div', { class: 'dlg-actions' }, h('button', { value: 'cancel' }, '閉じる')));
+  });
+}
+
+// ---------- 通知（WebSocket で届く。端末に無い分だけ読みに行く） ----------
+const NKEY = 'quez:notif';
+function notifCache() { try { return JSON.parse(localStorage.getItem(NKEY) || 'null') || { items: [], lastSeen: 0 }; } catch { return { items: [], lastSeen: 0 }; } }
+function saveNotif(c) { c.items = c.items.sort((a, b) => b.id - a.id).slice(0, 200); localStorage.setItem(NKEY, JSON.stringify(c)); }
+function updateBell(c = notifCache()) {
+  const n = c.items.filter((x) => x.id > (c.lastSeen || 0) && x.actor !== S.me?.email).length;
+  const el = document.getElementById('bell-n');
+  if (el) el.textContent = n ? String(n) : '';
+}
+function onNotif(n) {
+  if (!n?.id || role() === 'guest') return;
+  const c = notifCache();
+  if (c.items.some((x) => x.id === n.id)) return;
+  c.items.push(n); saveNotif(c); updateBell(c);
+}
+async function syncNotif() {
+  if (!S.me || role() === 'guest') return;
+  const c = notifCache();
+  const max = c.items.reduce((m, x) => Math.max(m, x.id || 0), 0);
+  try {
+    const j = await api(`/api/notifications?after=${max}`);
+    for (const n of j.items) if (!c.items.some((x) => x.id === n.id)) c.items.push(n);
+    c.lastSeen = Math.max(c.lastSeen || 0, j.lastSeen || 0);
+    saveNotif(c); updateBell(c);
+  } catch { /* */ }
+}
 let liveRerender = null;
 function onLiveChange() { if (liveRerender) liveRerender(); }
+
+// 大会と日の一覧（端末にも保存して、電波が無いときはそれを使う）
+async function loadEvents() {
+  try {
+    const j = await api('/api/events');
+    localStorage.setItem('quez:events', JSON.stringify(j));
+    S.events = j.events; S.days = j.days; return j;
+  } catch (e) {
+    const c = JSON.parse(localStorage.getItem('quez:events') || 'null');
+    if (!c || e.status) throw e;
+    S.events = c.events; S.days = c.days; return c;
+  }
+}
 
 // ---------- 画面: 共通 ----------
 function navFor(dayId) {
@@ -236,8 +525,7 @@ function dayHeader(title) {
 // ---------- 日の一覧 ----------
 async function viewHome() {
   navFor(null);
-  const j = await api('/api/events');
-  S.events = j.events; S.days = j.days;
+  await loadEvents();
   $app.innerHTML = '';
   $app.append(h('h1', {}, 'MarchinZ QUEZ（キューズ）'));
   if (!S.days.length) {
@@ -326,7 +614,8 @@ async function viewDay(dayId) {
         }
         const c = cellOf(r.id, d.key);
         const ro = !canEditDept(d.key);
-        const td = h('td', { class: `cell d-${d.key}${ro ? ' ro' : ''}`, html: c ? cueHtml(renderTpl(c.body, r, i, live)) : '' });
+        const td = h('td', { class: `cell d-${d.key}${ro ? ' ro' : ''}${c?._pending ? ' pending' : ''}`, html: c ? cueHtml(renderTpl(c.body, r, i, live)) : '' });
+        if (c?._pending) td.prepend(h('span', { class: 'badge pend' }, c._pending === 'pending' ? '未送信' : '要確認'));
         if (!ro) td.addEventListener('click', () => editCell(r, d.key));
         tr.append(td);
       }
@@ -349,6 +638,29 @@ function openDialog(build) {
   build($dlgBody);
   if (!$dlg.open) $dlg.showModal();
 }
+// 変更履歴（前の版を入力欄に入れる。保存は通常どおり＝ほかの人とぶつかれば分かる）
+function histBox(kind, key, use) {
+  const box = h('div', { class: 'hist' });
+  const det = h('details', { ontoggle: async () => {
+    if (!det.open || box.dataset.loaded) return;
+    box.textContent = '読み込み中…';
+    try {
+      const j = await api(`/api/history?kind=${kind}&key=${encodeURIComponent(key)}`);
+      box.dataset.loaded = '1'; box.innerHTML = '';
+      if (!j.history.length) box.append(h('p', { class: 'muted small' }, 'まだ履歴はありません'));
+      for (const x of j.history) {
+        const before = x.before ? JSON.parse(x.before) : null;
+        const after = x.after ? JSON.parse(x.after) : null;
+        const text = after?.body ?? '';
+        box.append(h('div', {}, h('span', { class: 'muted small' }, `${new Date(x.at).toLocaleString('ja-JP')} ${x.by || ''}`),
+          h('div', { class: 'small', style: 'white-space:pre-wrap' }, text || '（空）'),
+          h('button', { onclick: (e) => { e.preventDefault(); use(text); } }, 'この内容を入れる'),
+          before ? h('button', { onclick: (e) => { e.preventDefault(); use(before.body ?? ''); } }, 'この変更の前の内容を入れる') : null));
+      }
+    } catch (e) { box.textContent = `読めませんでした（${e.message}）`; }
+  } }, h('summary', {}, 'これまでの版'), box);
+  return det;
+}
 function editCell(r, dept) {
   const c = cellOf(r.id, dept);
   const label = DEPTS.find((d) => d.key === dept).label;
@@ -357,14 +669,16 @@ function editCell(r, dept) {
     f.append(h('h3', {}, `${label}｜${rowName(r)}`),
       h('p', { class: 'muted small' }, 'キュー番号は「LX12 スタンバイ」「LX12 GO」のように書くと強調されます。'),
       ta,
-      c ? h('p', { class: 'muted small' }, `最終更新: ${c.updated_by || ''} ${c.updated_at ? new Date(c.updated_at).toLocaleString('ja-JP') : ''}`) : null,
+      c?._pending ? h('p', { class: 'small' }, h('span', { class: 'badge pend' }, '未送信'), ' この内容はまだ送っていません（端末に保存済み）') : null,
+      c && !c._pending ? h('p', { class: 'muted small' }, `最終更新: ${c.updated_by || ''} ${c.updated_at ? new Date(c.updated_at).toLocaleString('ja-JP') : ''}`) : null,
+      histBox('cell', `${r.id}|${dept}`, (text) => { ta.value = text; ta.focus(); }),
       h('div', { class: 'dlg-actions' }, h('button', { value: 'cancel' }, 'やめる'), h('button', {
         class: 'primary', onclick: async (e) => {
           e.preventDefault();
           try {
-            const j = await api(`/api/cells/${r.id}/${dept}`, { method: 'PUT', body: { body: ta.value, version: c?.version || 0 } });
-            S.bundle.cells = S.bundle.cells.filter((x) => !(x.row_id === r.id && x.dept === dept)).concat(j.cell);
-            $dlg.close(); toast('保存しました'); liveRerender?.();
+            const res = await sendOrQueue({ kind: 'cell', key: `cell|${r.id}|${dept}`, method: 'PUT', path: `/api/cells/${r.id}/${dept}`, body: { body: ta.value, version: c?.version || 0 }, label: `${label}｜${rowName(r)}` });
+            if (res.ok) { applyPatchTo(S.bundle, { k: 'cell', d: res.j.cell }, true); saveDayCache(S.bundle); toast('保存しました'); }
+            $dlg.close(); liveRerender?.();
           } catch (err) {
             if (err.status === 409) {
               const cur = err.data.current;
@@ -394,7 +708,7 @@ function editRow(r) {
       h('div', { class: 'row-flex' }, h('label', { style: 'display:flex;gap:6px;align-items:center' }, fields.absorb, '吸収枠（遅れを吸って縮む）'), h('div', {}, h('label', {}, '下限（分）'), fields.min_duration)),
       h('label', {}, '行の中の時刻・メモ'), fields.inner_note, h('label', {}, '備考'), fields.note,
       h('div', { class: 'dlg-actions' },
-        h('button', { class: 'danger', onclick: async (e) => { e.preventDefault(); if (!confirm('この行を消しますか？（取り消しは管理から）')) return; await api(`/api/rows/${r.id}`, { method: 'DELETE', body: { version: r.version } }).then(() => { $dlg.close(); reload(); }).catch((x) => toast(x.message)); } }, '行を消す'),
+        h('button', { class: 'danger', onclick: async (e) => { e.preventDefault(); if (!confirm('この行を消しますか？（管理 →「消した行・送出を戻す」から戻せます）')) return; await api(`/api/rows/${r.id}`, { method: 'DELETE', body: { version: r.version } }).then(() => { applyPatchTo(S.bundle, { k: 'row', d: { ...r, deleted: 1 } }, true); saveDayCache(S.bundle); $dlg.close(); toast('消しました（管理 →「消した行・送出を戻す」から戻せます）'); reload(); }).catch((x) => toast(x.message)); } }, '行を消す'),
         h('button', { onclick: (e) => { e.preventDefault(); $dlg.close(); addRow(S.day, r.id); } }, '下に行を追加'),
         h('button', { value: 'cancel' }, 'やめる'),
         h('button', {
@@ -402,7 +716,11 @@ function editRow(r) {
             e.preventDefault();
             const body = { version: r.version };
             for (const [k, el] of Object.entries(fields)) body[k] = el.type === 'checkbox' ? el.checked : el.value;
-            try { await api(`/api/rows/${r.id}`, { method: 'PATCH', body }); $dlg.close(); toast('保存しました。以降の時刻を計算し直しました'); reload(); } catch (x) { toast(x.message); if (x.status === 409) reload(); }
+            try {
+              const res = await sendOrQueue({ kind: 'row', key: `row|${r.id}`, method: 'PATCH', path: `/api/rows/${r.id}`, body, label: `行｜${rowName(r)}` });
+              if (res.ok) { applyPatchTo(S.bundle, { k: 'row', d: res.j.row }, true); saveDayCache(S.bundle); toast('保存しました。以降の時刻を計算し直しました'); }
+              $dlg.close(); reload();
+            } catch (x) { toast(x.message); if (x.status === 409) { await onStale(S.day); reload(); } }
           },
         }, '保存')));
   });
@@ -411,7 +729,7 @@ async function addRow(dayId, afterId) {
   const title = prompt('新しい行の内容', '');
   if (title == null) return;
   const dur = Number(prompt('尺（分）', '5')) || 0;
-  await api('/api/rows', { method: 'POST', body: { dayId, afterId, title, duration_min: dur } }).catch((e) => toast(e.message));
+  try { const j = await api('/api/rows', { method: 'POST', body: { dayId, afterId, title, duration_min: dur } }); applyPatchTo(S.bundle, { k: 'row', d: j.row }, true); saveDayCache(S.bundle); } catch (e) { toast(e.message); }
   reload();
 }
 async function reload() { await route(); }
@@ -436,12 +754,12 @@ async function editMc(r, i) {
       h('details', {}, h('summary', {}, `変更履歴（${hist.length}件）`), h('div', { class: 'hist' }, hist.map((x) => h('div', {},
         h('b', {}, { adopt: '本採用', draft: '下書き', revert: '巻き戻し', reject: '差し戻し' }[x.kind] || x.kind), ` 第${x.version}版 ${new Date(x.at).toLocaleString('ja-JP')} ${x.by || ''} ${x.note || ''}`,
         h('div', { class: 'small muted', style: 'white-space:pre-wrap' }, x.text.slice(0, 300)),
-        canDraft() ? h('button', { onclick: async (e) => { e.preventDefault(); await api(`/api/mc/${r.id}/revert`, { method: 'POST', body: { historyId: x.id } }); toast('この版を次回原稿に戻しました'); $dlg.close(); reload(); } }, 'この版に戻す（次回原稿へ）') : null)))),
+        canDraft() ? h('button', { onclick: async (e) => { e.preventDefault(); const j = await api(`/api/mc/${r.id}/revert`, { method: 'POST', body: { historyId: x.id } }); applyPatchTo(S.bundle, { k: 'mc', d: j.block }, true); toast('この版を次回原稿に戻しました'); $dlg.close(); reload(); } }, 'この版に戻す（次回原稿へ）') : null)))),
       h('div', { class: 'dlg-actions' },
         h('button', { value: 'cancel' }, '閉じる'),
-        canApprove() && m.draft != null ? h('button', { class: 'danger', onclick: async (e) => { e.preventDefault(); const note = prompt('差し戻しの理由（任意）', '') ?? ''; await api(`/api/mc/${r.id}/reject`, { method: 'POST', body: { note } }); $dlg.close(); reload(); } }, '差し戻す') : null,
-        canDraft() ? h('button', { onclick: async (e) => { e.preventDefault(); await api(`/api/mc/${r.id}/draft`, { method: 'PUT', body: { text: ta.value } }); toast('次回原稿として保存しました（承認待ち）'); $dlg.close(); reload(); } }, '承認に出す') : null,
-        canApprove() && m.draft != null ? h('button', { class: 'primary', onclick: async (e) => { e.preventDefault(); try { await api(`/api/mc/${r.id}/approve`, { method: 'POST', body: { draft_at: m.draft_at } }); toast('本採用にしました'); $dlg.close(); reload(); } catch (x) { toast(x.message); } } }, '承認して本採用') : null));
+        canApprove() && m.draft != null ? h('button', { class: 'danger', onclick: async (e) => { e.preventDefault(); const note = prompt('差し戻しの理由（任意）', '') ?? ''; const j = await api(`/api/mc/${r.id}/reject`, { method: 'POST', body: { note } }); applyPatchTo(S.bundle, { k: 'mc', d: j.block }, true); $dlg.close(); reload(); } }, '差し戻す') : null,
+        canDraft() ? h('button', { onclick: async (e) => { e.preventDefault(); try { const res = await sendOrQueue({ kind: 'mc', key: `mc|${r.id}`, method: 'PUT', path: `/api/mc/${r.id}/draft`, body: { text: ta.value, base: m._pending ? undefined : (m.draft_at ?? null) }, label: `司会原稿｜${rowName(r)}` }); if (res.ok) { applyPatchTo(S.bundle, { k: 'mc', d: res.j.block }, true); toast('次回原稿として保存しました（承認待ち）'); } $dlg.close(); reload(); } catch (x) { toast(x.message); if (x.status === 409) { applyPatchTo(S.bundle, { k: 'mc', d: x.data.current }, true); alert(`${x.message}\n\nあなたの入力は残してあります。相手の原稿を確かめてから、もう一度出してください。`); const keep = ta.value; await editMc(r, i); $dlgBody.querySelector('textarea').value = keep; } } } }, '承認に出す') : null,
+        canApprove() && m.draft != null ? h('button', { class: 'primary', onclick: async (e) => { e.preventDefault(); try { const j = await api(`/api/mc/${r.id}/approve`, { method: 'POST', body: { draft_at: m.draft_at } }); applyPatchTo(S.bundle, { k: 'mc', d: j.block }, true); toast('本採用にしました'); $dlg.close(); reload(); } catch (x) { toast(x.message); } } }, '承認して本採用') : null));
     if (canDraft()) upd();
   });
 }
@@ -661,10 +979,10 @@ async function viewVision(dayId) {
       const thumb = h('div', { class: 'vis-thumb' }, isUrl ? '' : (v.image_ref ? `仮枠\n${v.image_ref}` : '画像未設定'));
       if (isUrl) thumb.style.backgroundImage = `url("${v.image_ref.replace(/"/g, '')}")`;
       box.append(h('div', { class: 'vis-item' }, thumb, h('div', { style: 'flex:1' }, h('b', {}, renderTpl(v.label, r, i, live)), h('span', { class: 'badge' }, v.kind), v.note ? h('div', { class: 'sub' }, v.note) : null),
-        edit ? h('button', { onclick: async () => { const label = prompt('名前', v.label); if (label == null) return; const imageRef = prompt('画像のURL（空で未設定）', v.image_ref || ''); await api(`/api/vision/${v.id}`, { method: 'PATCH', body: { label, imageRef, version: v.version } }).catch((e) => toast(e.message)); reload(); } }, '編集') : null,
-        edit ? h('button', { class: 'danger', onclick: async () => { if (confirm('消しますか？')) { await api(`/api/vision/${v.id}`, { method: 'DELETE', body: {} }); reload(); } } }, '×') : null));
+        edit ? h('button', { onclick: async () => { const label = prompt('名前', v.label); if (label == null) return; const imageRef = prompt('画像のURL（空で未設定）', v.image_ref || ''); try { const j = await api(`/api/vision/${v.id}`, { method: 'PATCH', body: { label, imageRef, version: v.version } }); applyPatchTo(S.bundle, { k: 'vision', d: j.item }, true); } catch (e) { toast(e.message); } reload(); } }, '編集') : null,
+        edit ? h('button', { class: 'danger', onclick: async () => { if (confirm('消しますか？（管理 →「消した行・送出を戻す」から戻せます）')) { await api(`/api/vision/${v.id}`, { method: 'DELETE', body: {} }); applyPatchTo(S.bundle, { k: 'vision-del', id: v.id }); reload(); } } }, '×') : null));
     }
-    if (edit) box.append(h('button', { onclick: async () => { const label = prompt('送出するもの（例: 団体名テロップ）', ''); if (!label) return; const imageRef = prompt('画像のURL（任意）', '') || null; await api('/api/vision', { method: 'POST', body: { rowId: r.id, label, imageRef } }).catch((e) => toast(e.message)); reload(); } }, '＋ 送出を追加'));
+    if (edit) box.append(h('button', { onclick: async () => { const label = prompt('送出するもの（例: 団体名テロップ）', ''); if (!label) return; const imageRef = prompt('画像のURL（任意）', '') || null; try { const j = await api('/api/vision', { method: 'POST', body: { rowId: r.id, label, imageRef } }); applyPatchTo(S.bundle, { k: 'vision', d: j.item }, true); } catch (e) { toast(e.message); } reload(); } }, '＋ 送出を追加'));
     $app.append(box);
   });
   liveRerender = null;
@@ -698,7 +1016,9 @@ async function viewFinalists(dayId) {
       class: 'primary', onclick: async () => {
         const chosen = sels.map((s) => s.value).filter(Boolean);
         if (new Set(chosen).size !== chosen.length) return toast('同じ団体が2つの枠に入っています');
-        await api(`/api/finalists/${dayId}`, { method: 'PUT', body: { items: sels.map((s) => ({ slot_group: s.dataset.group, slot_index: Number(s.dataset.index), team_key: s.value || null })) } });
+        const items = sels.map((s) => ({ slot_group: s.dataset.group, slot_index: Number(s.dataset.index), team_key: s.value || null }));
+        try { await api(`/api/finalists/${dayId}`, { method: 'PUT', body: { items } }); } catch (e) { return toast(e.message); }
+        S.bundle.finalists = items.map((x) => ({ ...x, day_id: dayId })); saveDayCache(S.bundle);
         toast('保存しました。台本と原稿に反映されます'); reload();
       },
     }, '保存')));
@@ -719,7 +1039,7 @@ async function viewTeams(dayId) {
     const inp = (k, w = 140) => h('input', { value: tm[k] ?? '', style: `width:${w}px`, disabled: !has('teams') });
     const f = { kana: inp('kana', 180), song: inp('song', 180), director: inp('director'), eyez_no: inp('eyez_no', 80) };
     t.append(h('tr', {}, h('td', {}, tm.name, h('div', { class: 'sub' }, [tm.cat1, tm.cat2].filter(Boolean).join(' '))), h('td', {}, f.kana), h('td', {}, tm.members ?? ''), h('td', {}, f.song), h('td', {}, f.director), h('td', {}, f.eyez_no), h('td', {}, tm.finalist_eligible ? '○' : '—'),
-      h('td', {}, has('teams') ? h('button', { onclick: async () => { try { await api(`/api/teams/${encodeURIComponent(tm.key)}`, { method: 'PATCH', body: { version: tm.version, kana: f.kana.value, song: f.song.value, director: f.director.value, eyez_no: f.eyez_no.value } }); toast('保存しました'); reload(); } catch (e) { toast(e.message); } } }, '保存') : null)));
+      h('td', {}, has('teams') ? h('button', { onclick: async () => { try { const res = await sendOrQueue({ kind: 'team', key: `team|${tm.key}`, method: 'PATCH', path: `/api/teams/${encodeURIComponent(tm.key)}`, body: { version: tm.version, kana: f.kana.value, song: f.song.value, director: f.director.value, eyez_no: f.eyez_no.value }, label: `団体｜${tm.name}` }); if (res.ok) { applyPatchTo(S.bundle, { k: 'team', d: res.j.team }, true); saveDayCache(S.bundle); toast('保存しました'); } reload(); } catch (e) { toast(e.message); if (e.status === 409) { await onStale(dayId); reload(); } } } }, '保存') : null)));
   }
   $app.append(t);
   liveRerender = null;
@@ -763,8 +1083,7 @@ async function viewPrint(dayId, dept) {
 // ---------- 限定リンク（照明さん等） ----------
 async function viewGuest() {
   navFor(null);
-  const j = await api('/api/events');
-  S.days = j.days;
+  if (!S.days.length) await loadEvents(); // 描き直しのたびには読まない
   const dayId = sessionStorage.getItem('quez:guestDay') || S.days[0]?.id;
   if (!dayId) { $app.textContent = 'まだ台本がありません'; return; }
   await loadDay(dayId);
@@ -785,7 +1104,9 @@ async function viewGuest() {
 // ---------- 通知 ----------
 async function viewNotifications() {
   navFor(S.day);
-  const j = await api('/api/notifications');
+  await syncNotif();
+  const c0 = notifCache();
+  const j = { items: c0.items, lastSeen: c0.lastSeen || 0 };
   $app.innerHTML = '';
   $app.append(h('h2', {}, '通知'));
   const prefs = (await api('/api/notif-prefs').catch(() => ({}))).prefs;
@@ -798,16 +1119,11 @@ async function viewNotifications() {
   const list = h('table', { class: 'list' });
   for (const n of j.items) list.append(h('tr', { style: n.id > j.lastSeen ? 'font-weight:700' : '' }, h('td', { class: 'muted small' }, new Date(n.at).toLocaleString('ja-JP')), h('td', {}, n.title, n.body ? h('div', { class: 'sub' }, n.body) : null), h('td', { class: 'muted small' }, n.actor || '')));
   $app.append(list);
-  if (j.items[0]) await api('/api/notifications/seen', { method: 'POST', body: { id: j.items[0].id } });
-  document.getElementById('bell-n').textContent = '';
-}
-async function pollBell() {
-  if (role() === 'guest') return;
-  try {
-    const j = await api('/api/notifications');
-    const n = j.items.filter((x) => x.id > j.lastSeen && x.actor !== S.me.email).length;
-    document.getElementById('bell-n').textContent = n ? String(n) : '';
-  } catch { /* */ }
+  if (j.items[0] && j.items[0].id > j.lastSeen) {
+    await api('/api/notifications/seen', { method: 'POST', body: { id: j.items[0].id } }).catch(() => null);
+    const c = notifCache(); c.lastSeen = j.items[0].id; saveNotif(c);
+  }
+  updateBell();
 }
 
 // ---------- 管理（限定リンク・取り込み・本番の記録） ----------
@@ -815,7 +1131,7 @@ async function pollBell() {
 async function viewAdmin() {
   navFor(S.day);
   if (!canAdminPage()) { $app.textContent = 'この画面を使う権限がありません'; return; }
-  const ev = await api('/api/events');
+  const ev = await loadEvents();
   $app.innerHTML = '';
   $app.append(h('h2', {}, '管理'));
   $app.append(h('p', { class: 'muted small' }, '人やグループの権限は ', h('a', { href: '#/perms' }, '権限'), ' の画面で付け外しします。'));
@@ -837,6 +1153,48 @@ async function viewAdmin() {
       h('p', { class: 'muted small' }, 'タイムテーブルPDFから作った取り込みデータ（tools/import_timetable.py の出力JSON）を入れます。人が直した行・各列の本文・承認待ちや本採用の原稿は上書きしません。PDFから無くなった行は消さずに「PDFに無い」と印が付きます。'),
       file, h('button', { class: 'primary', onclick: async () => { const f = file.files[0]; if (!f) return toast('ファイルを選んでください'); try { const j = await api('/api/import', { method: 'POST', body: JSON.parse(await f.text()) }); toast(`取り込みました: ${j.rows}行 / ${j.teams}団体 / 原稿${j.mc}`); } catch (e) { toast(e.message); } } }, '取り込む'),
       h('div', { style: 'margin-top:10px' }, '書き出し（バックアップJSON）: ', ev.days.map((d) => h('a', { href: `/api/export/${d.id}`, style: 'margin-right:10px' }, d.label)))));
+  }
+  if (has('rows') || has('vision')) {
+    const out = h('div');
+    const show = async (d) => {
+      out.innerHTML = '';
+      const j = await api(`/api/trash/${d.id}`);
+      out.append(h('h4', {}, d.label));
+      if (!j.rows.length && !j.vision.length) out.append(h('p', { class: 'muted small' }, '消した行・送出はありません'));
+      for (const r of j.rows) out.append(h('div', { class: 'row-flex' }, h('span', {}, `行: ${r.title || r.id}`), h('span', { class: 'muted small' }, `${r.updated_by || ''} ${new Date(r.updated_at).toLocaleString('ja-JP')}`),
+        has('rows') ? h('button', { onclick: async () => { try { const x = await api(`/api/rows/${r.id}/restore`, { method: 'POST', body: {} }); if (S.bundle?.day?.id === d.id) applyPatchTo(S.bundle, { k: 'row', d: x.row }, true); toast('行を戻しました（キュー・原稿も一緒に戻ります）'); show(d); } catch (e) { toast(e.message); } } }, '戻す') : null));
+      for (const v of j.vision) { const b = JSON.parse(v.before); out.append(h('div', { class: 'row-flex' }, h('span', {}, `送出: ${b.label}`), h('span', { class: 'muted small' }, `${v.by || ''} ${new Date(v.at).toLocaleString('ja-JP')}`),
+        has('vision') ? h('button', { onclick: async () => { try { const x = await api('/api/vision/restore', { method: 'POST', body: { historyId: v.id } }); if (S.bundle?.day?.id === d.id) applyPatchTo(S.bundle, { k: 'vision', d: x.item }, true); toast('送出を戻しました'); show(d); } catch (e) { toast(e.message); } } }, '戻す') : null)); }
+    };
+    $app.append(h('div', { class: 'card', style: 'margin-top:12px' }, h('h3', {}, '消した行・送出を戻す'),
+      h('p', { class: 'muted small' }, '行を消しても中身（各部門のキュー・原稿・送出）は残っています。戻すと全員の画面に反映されます。'),
+      h('div', { class: 'row-flex' }, ev.days.map((d) => h('button', { onclick: () => show(d) }, d.label))), out));
+  }
+  if (has('admin') || has('upload')) {
+    const bk = await api('/api/backups').catch(() => ({ enabled: false, items: [] }));
+    const daySel = h('select', {}, h('option', { value: 'all' }, 'すべての日'), ev.days.map((d) => h('option', { value: d.id }, d.label)));
+    const askRestore = () => {
+      const t = prompt(`${daySel.value === 'all' ? 'すべての日' : ev.days.find((d) => d.id === daySel.value)?.label} の台本（行・キュー・原稿・送出表・ファイナリスト・団体）を、バックアップの時点に戻します。\n今の状態は戻す前に自動で保存します。本番の進行記録（GO）と権限は戻しません。\n実行するなら「復元」と入力してください。`, '');
+      if (t !== '復元') { toast('戻しませんでした'); return null; }
+      return { confirm: '復元', days: daySel.value === 'all' ? 'all' : [daySel.value] };
+    };
+    const doRestore = async (body) => { try { const j = await api('/api/restore', { method: 'POST', body }); toast(`戻しました（${j.days.join('・')}／${j.rows}行）`); S.bundle = null; } catch (e) { toast(e.message); } };
+    const file = h('input', { type: 'file', accept: 'application/json' });
+    const lt = h('table', { class: 'list' }, h('tr', {}, ['保存した時刻', '理由', '大きさ', ''].map((x) => h('th', {}, x))));
+    for (const it of bk.items.slice(0, 30)) {
+      const m = it.key.match(/quez\/(\d{4}-\d{2}-\d{2})\/(\d{2})(\d{2})(\d{2})_(.+)\.json/);
+      lt.append(h('tr', {}, h('td', {}, m ? `${m[1]} ${m[2]}:${m[3]}:${m[4]}` : it.key), h('td', {}, { hourly: '自動（毎時）', manual: '手動', 'before-restore': '戻す前の自動保存' }[m?.[5]] || m?.[5] || ''), h('td', {}, `${Math.round(it.size / 1024)}KB`),
+        h('td', {}, h('a', { href: `/api/backups/download?key=${encodeURIComponent(it.key)}` }, 'ダウンロード'), ' ',
+          has('admin') ? h('button', { class: 'danger', onclick: async () => { const b = askRestore(); if (b) await doRestore({ ...b, key: it.key }); } }, 'この時点に戻す') : null)));
+    }
+    $app.append(h('div', { class: 'card', style: 'margin-top:12px' }, h('h3', {}, 'バックアップと復元'),
+      h('p', { class: 'muted small' }, bk.enabled ? '1時間ごとに、変更があれば自動で保存します（R2・30日分）。Drive に置くときは「ダウンロード」したファイルを置いてください。' : '自動バックアップの保存先（R2）がまだ設定されていません。'),
+      h('div', { class: 'row-flex' },
+        bk.enabled ? h('button', { onclick: async () => { try { const j = await api('/api/backups', { method: 'POST', body: {} }); toast(`保存しました（${Math.round(j.bytes / 1024)}KB）`); viewAdmin(); } catch (e) { toast(e.message); } } }, '今すぐ保存') : null,
+        h('a', { href: '/api/backup-json' }, '今の全体をJSONでダウンロード')),
+      bk.enabled ? lt : null,
+      has('admin') ? h('div', { style: 'margin-top:10px' }, h('b', {}, '戻す: '), '戻す日 ', daySel, '　ファイルから ', file,
+        h('button', { class: 'danger', onclick: async () => { const f = file.files[0]; if (!f) return toast('バックアップのJSONファイルを選んでください'); let data; try { data = JSON.parse(await f.text()); } catch { return toast('JSONとして読めませんでした'); } const b = askRestore(); if (b) await doRestore({ ...b, backup: data }); } }, 'ファイルから戻す')) : null));
   }
   if (has('live:go')) {
     $app.append(h('div', { class: 'card', style: 'margin-top:12px' }, h('h3', {}, '本番の記録'),
@@ -996,7 +1354,7 @@ async function route() {
   try {
     if (role() === 'guest') return await viewGuest();
     if (!view) return await viewHome();
-    if (!S.days.length) { const j = await api('/api/events'); S.events = j.events; S.days = j.days; }
+    if (!S.days.length) await loadEvents();
     switch (view) {
       case 'day': return await viewDay(a);
       case 'mc': return await viewMc(a);
@@ -1030,13 +1388,32 @@ async function boot() {
   localStorage.setItem('quez:me', JSON.stringify(S.me));
   const roleLabel = S.me.role === 'guest' ? '限定リンク' : S.me.owner ? 'オーナー' : (S.me.groups || []).map((g) => g.name).join('・') || '個別の権限';
   document.getElementById('who').innerHTML = `${esc(S.me.name || S.me.email)}（${esc(roleLabel)}） <a href="#/perms">権限</a> <a href="/auth/logout">ログアウト</a>`;
-  document.querySelector('#who a[href="/auth/logout"]')?.addEventListener('click', clearLocal); // ログアウト時は端末に残した台本も消す
+  // ログアウト時は端末に残した台本も消す（未送信があれば確かめる）
+  document.querySelector('#who a[href="/auth/logout"]')?.addEventListener('click', (ev) => {
+    if (S.outbox.length && !confirm(`まだ送っていない書き込みが ${S.outbox.length}件あります。ログアウトすると消えます。よろしいですか？`)) { ev.preventDefault(); return; }
+    OB.clear().catch(() => null); clearLocal();
+  });
+  document.getElementById('sync')?.addEventListener('click', (ev) => { ev.preventDefault(); openOutboxDialog(); });
   if (role() === 'guest') document.getElementById('bell').hidden = true;
   window.addEventListener('hashchange', route);
-  window.addEventListener('online', () => setNet(true));
+  window.addEventListener('online', () => { setNet(!!(S.ws && S.ws.readyState === 1)); flushOutbox(); });
   window.addEventListener('offline', () => setNet(false));
+  await refreshOutbox();
   await route();
-  pollBell(); setInterval(pollBell, 60000);
+  if (role() !== 'guest') {
+    updateBell(); syncNotif();
+    // 台本の画面を開いていなくても、通知と変更を受け取れるよう「今日（無ければ最初）の日」の部屋につないでおく
+    if (!S.wsDay) {
+      if (!S.days.length) { try { await loadEvents(); } catch { /* */ } }
+      const today = new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
+      const d = S.days.find((x) => x.date === today) || S.days.find((x) => x.date > today) || S.days[0];
+      if (d) connectLive(d.id);
+    }
+    // つながっていないときだけ、10分ごとに新着通知を確かめる（つながっていれば WebSocket で届く）
+    setInterval(() => { if (!S.ws || S.ws.readyState !== 1) syncNotif(); }, 600000);
+    setInterval(() => { if (S.outbox.some((e) => e.status === 'pending')) flushOutbox(); }, 30000);
+    flushOutbox();
+  }
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 }
 boot();

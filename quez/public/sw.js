@@ -1,7 +1,7 @@
 // MarchinZ QUEZ — 画面の骨組みだけを端末に保存（台本の中身はアプリが localStorage に保存）
 // APIの応答は保存しない（権限の切れた人に古い台本が残らないように）。
-const CACHE = 'quez-shell-0.1.4';
-const SHELL = ['/', '/index.html', '/login.html', '/styles.css?v=0.1.4', '/js/app.js?v=0.1.4', '/js/schedule.js', '/js/template.js', '/js/perms.js', '/js/login.js', '/manifest.webmanifest', '/icons/icon-192.png'];
+const CACHE = 'quez-shell-0.1.5';
+const SHELL = ['/', '/index.html', '/login.html', '/styles.css?v=0.1.5', '/js/app.js?v=0.1.5', '/js/schedule.js', '/js/template.js', '/js/perms.js', '/js/outbox.js', '/js/login.js', '/manifest.webmanifest', '/icons/icon-192.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

@@ -110,9 +110,37 @@ async function handleAuth(req, env, url) {
 }
 
 // ---------- 通知 ----------
+// 通知は D1 に記録し、同時に全部屋（全日）の WebSocket へ配る。端末は定期的に読みに来ない
 async function notify(env, n) {
-  await env.DB.prepare('INSERT INTO notifications (at,kind,title,body,day_id,row_id,dept,actor) VALUES (?,?,?,?,?,?,?,?)')
-    .bind(now(), n.kind, n.title, n.body || null, n.dayId || null, n.rowId || null, n.dept || null, n.actor || null).run();
+  const at = now();
+  const r = await env.DB.prepare('INSERT INTO notifications (at,kind,title,body,day_id,row_id,dept,actor) VALUES (?,?,?,?,?,?,?,?)')
+    .bind(at, n.kind, n.title, n.body || null, n.dayId || null, n.rowId || null, n.dept || null, n.actor || null).run();
+  const d = { id: r.meta?.last_row_id, at, kind: n.kind, title: n.title, body: String(n.body || '').slice(0, 160) || null, day_id: n.dayId || null, row_id: n.rowId || null, dept: n.dept || null, actor: n.actor || null };
+  await publish(env, await allDayIds(env), { k: 'notif', d });
+}
+
+// ---------- 変更の配信（Durable Object 経由で全端末へ） ----------
+// 端末は「変わった分」だけを WebSocket で受け取る。台本一式を読み直すのは起動時・日の切替・長い切断のあとだけ
+const ROW_PUBLIC = ['id', 'sort', 'kind', 'title', 'duration_min', 'fixed_start', 'absorb', 'min_duration', 'team_key', 'slot_group', 'slot_index', 'version', 'deleted'];
+const guestRow = (r) => Object.fromEntries(ROW_PUBLIC.map((k) => [k, r[k]]));
+const guestCell = (c) => c && { row_id: c.row_id, dept: c.dept, body: c.body, version: c.version };
+const guestTeam = (t) => ({ key: t.key, name: t.name });
+const guestFin = (f) => ({ slot_group: f.slot_group, slot_index: f.slot_index, team_key: f.team_key });
+let DAY_IDS = { at: 0, ids: [] };
+async function allDayIds(env) {
+  if (Date.now() - DAY_IDS.at < 60_000 && DAY_IDS.ids.length) return DAY_IDS.ids;
+  DAY_IDS = { at: Date.now(), ids: (await env.DB.prepare('SELECT id FROM days').all()).results.map((d) => d.id) };
+  return DAY_IDS.ids;
+}
+// p: メンバー向け / g: 限定リンク向け（null なら送らない）/ dept: 限定リンクの部門で絞る
+async function publish(env, dayIds, p, g = null, dept = null) {
+  const ids = [...new Set((Array.isArray(dayIds) ? dayIds : [dayIds]).filter(Boolean))];
+  await Promise.all(ids.map((d) => liveStub(env, d).fetch('https://live/patch', { method: 'POST', body: JSON.stringify({ p, g, dept }) }).catch(() => null)));
+}
+// 変更履歴（部門キュー・行・送出表・団体）。削除の復元にも使う
+function hist(env, kind, key, dayId, before, after, by) {
+  return env.DB.prepare('INSERT INTO edit_history (kind,key,day_id,before,after,by,at) VALUES (?,?,?,?,?,?,?)')
+    .bind(kind, key, dayId || null, before == null ? null : JSON.stringify(before), after == null ? null : JSON.stringify(after), by || null, now());
 }
 
 // ---------- データ ----------
@@ -135,11 +163,10 @@ async function dayBundle(env, user, dayId) {
   const out = { day, rows, cells, finalists };
   if (user.role === 'guest') {
     // 限定リンクには「時刻を出すのに要る項目・団体名・自分の列」だけ。誰が書いたか（メール）、内部メモ、団体の動きは出さない
-    const ROW_PUBLIC = ['id', 'sort', 'kind', 'title', 'duration_min', 'fixed_start', 'absorb', 'min_duration', 'team_key', 'slot_group', 'slot_index'];
-    out.rows = rows.map((r) => Object.fromEntries(ROW_PUBLIC.map((k) => [k, r[k]])));
-    out.cells = cells.map((c) => ({ row_id: c.row_id, dept: c.dept, body: c.body, version: c.version }));
-    out.teams = teams.map((t) => ({ key: t.key, name: t.name }));
-    out.finalists = finalists.map((f) => ({ slot_group: f.slot_group, slot_index: f.slot_index, team_key: f.team_key }));
+    out.rows = rows.map(guestRow);
+    out.cells = cells.map(guestCell);
+    out.teams = teams.map(guestTeam);
+    out.finalists = finalists.map(guestFin);
     out.day = { id: day.id, label: day.label, date: day.date, start_time: day.start_time };
     return out;
   }
@@ -177,6 +204,8 @@ async function patchRow(env, user, id, body) {
     .bind(...vals, user.email, now(), id, row.version).run();
   if (!r.meta.changes) return err(409, '他の人が先にこの行を変更しました');
   const fresh = await env.DB.prepare('SELECT * FROM rows WHERE id=?').bind(id).first();
+  await hist(env, 'row', id, row.day_id, row, fresh, user.email).run();
+  await publish(env, row.day_id, { k: 'row', d: fresh }, { k: 'row', d: guestRow(fresh) });
   if ('duration_min' in body || 'fixed_start' in body) {
     await notify(env, { kind: 'row', title: `尺・時刻の変更: ${row.title || row.id}`, body: `${row.duration_min}分→${fresh.duration_min}分`, dayId: row.day_id, rowId: id, actor: user.email });
   }
@@ -206,8 +235,11 @@ async function putCell(env, user, rowId, dept, body) {
       .bind(text, cues, user.email, ts, rowId, dept, cur.version).run();
     if (!r.meta.changes) return err(409, '他の人が先に変更しました', { current: await env.DB.prepare('SELECT * FROM cells WHERE row_id=? AND dept=?').bind(rowId, dept).first() });
   }
+  const cell = await env.DB.prepare('SELECT * FROM cells WHERE row_id=? AND dept=?').bind(rowId, dept).first();
+  await hist(env, 'cell', `${rowId}|${dept}`, row.day_id, cur ? { body: cur.body, version: cur.version, by: cur.updated_by, at: cur.updated_at } : null, { body: cell.body, version: cell.version }, user.email).run();
+  await publish(env, row.day_id, { k: 'cell', d: cell }, { k: 'cell', d: guestCell(cell) }, dept);
   await notify(env, { kind: 'cell', title: `${dept} を更新: ${row.title}`, body: text.slice(0, 120), dayId: row.day_id, rowId, dept, actor: user.email });
-  return json({ cell: await env.DB.prepare('SELECT * FROM cells WHERE row_id=? AND dept=?').bind(rowId, dept).first() });
+  return json({ cell });
 }
 
 // ---------- 司会原稿 ----------
@@ -229,10 +261,12 @@ async function mcRoute(env, user, req, rowId, op) {
   if (op === 'draft' && req.method === 'PUT') {
     if (!can(user, 'mc:draft')) return err(403, '原稿の下書きはできません');
     const text = String(body.text ?? '').slice(0, 20000);
+    // base: 書き始めたときの承認待ち原稿の時刻。その間に他の人が出していたら 409（上書きしない）
+    if ('base' in body && (body.base ?? null) !== (blk.draft_at ?? null)) return err(409, '他の人が先に原稿を出しました', { current: blk });
     await env.DB.prepare('UPDATE mc_blocks SET draft=?, draft_by=?, draft_at=?, updated_at=? WHERE row_id=?').bind(text, user.email, ts, ts, rowId).run();
     await env.DB.prepare('INSERT INTO mc_history (row_id,version,kind,text,by,at) VALUES (?,?,?,?,?,?)').bind(rowId, blk.adopted_version, 'draft', text, user.email, ts).run();
     await notify(env, { kind: 'mc_draft', title: `次回原稿（承認待ち）: ${row.title}`, body: text.slice(0, 160), dayId: row.day_id, rowId, dept: 'MC', actor: user.email });
-    return json({ block: await env.DB.prepare('SELECT * FROM mc_blocks WHERE row_id=?').bind(rowId).first() });
+    return mcDone(env, row, rowId);
   }
   if (op === 'approve' && req.method === 'POST') {
     if (!can(user, 'mc:approve')) return err(403, '承認できません');
@@ -244,7 +278,7 @@ async function mcRoute(env, user, req, rowId, op) {
       env.DB.prepare('INSERT INTO mc_history (row_id,version,kind,text,by,at,note) VALUES (?,?,?,?,?,?,?)').bind(rowId, v, 'adopt', blk.draft, user.email, ts, `下書き: ${blk.draft_by || ''}`),
     ]);
     await notify(env, { kind: 'mc_adopt', title: `原稿を本採用: ${row.title}`, dayId: row.day_id, rowId, dept: 'MC', actor: user.email });
-    return json({ block: await env.DB.prepare('SELECT * FROM mc_blocks WHERE row_id=?').bind(rowId).first() });
+    return mcDone(env, row, rowId);
   }
   if (op === 'reject' && req.method === 'POST') {
     if (!can(user, 'mc:approve')) return err(403, '権限がありません');
@@ -254,7 +288,7 @@ async function mcRoute(env, user, req, rowId, op) {
       env.DB.prepare('INSERT INTO mc_history (row_id,version,kind,text,by,at,note) VALUES (?,?,?,?,?,?,?)').bind(rowId, blk.adopted_version, 'reject', blk.draft, user.email, ts, String(body.note || '').slice(0, 500)),
     ]);
     await notify(env, { kind: 'mc_draft', title: `次回原稿を差し戻し: ${row.title}`, body: body.note || '', dayId: row.day_id, rowId, dept: 'MC', actor: user.email });
-    return json({ block: await env.DB.prepare('SELECT * FROM mc_blocks WHERE row_id=?').bind(rowId).first() });
+    return mcDone(env, row, rowId);
   }
   if (op === 'revert' && req.method === 'POST') {
     // 履歴の版を「次回原稿」として戻す（いきなり本採用にはしない）
@@ -263,9 +297,15 @@ async function mcRoute(env, user, req, rowId, op) {
     if (!h) return err(404, '履歴がありません');
     await env.DB.prepare('UPDATE mc_blocks SET draft=?, draft_by=?, draft_at=?, updated_at=? WHERE row_id=?').bind(h.text, user.email, ts, ts, rowId).run();
     await env.DB.prepare('INSERT INTO mc_history (row_id,version,kind,text,by,at,note) VALUES (?,?,?,?,?,?,?)').bind(rowId, blk.adopted_version, 'revert', h.text, user.email, ts, `履歴#${h.id}から`).run();
-    return json({ block: await env.DB.prepare('SELECT * FROM mc_blocks WHERE row_id=?').bind(rowId).first() });
+    return mcDone(env, row, rowId);
   }
   return err(404, 'not found');
+}
+
+async function mcDone(env, row, rowId) {
+  const block = await env.DB.prepare('SELECT * FROM mc_blocks WHERE row_id=?').bind(rowId).first();
+  await publish(env, row.day_id, { k: 'mc', d: block });
+  return json({ block });
 }
 
 // ---------- 取り込み（タイムテーブル・初期原稿） ----------
@@ -324,8 +364,99 @@ async function importBundle(env, user, b) {
   }
   // 1回の batch で入れる（途中で失敗したら全部取り消され、半分だけ入った状態にならない）
   await env.DB.batch(st);
+  DAY_IDS.at = 0;
+  await publish(env, await allDayIds(env), { k: 'reload' }, { k: 'reload' });
   await notify(env, { kind: 'import', title: `取り込み: ${b.source || b.event.title}`, body: `${nRows}行 / ${nTeams}団体 / 原稿${nMc}`, actor: user.email });
   return json({ ok: true, rows: nRows, teams: nTeams, mc: nMc });
+}
+
+// ---------- バックアップ（R2）と復元 ----------
+// 保存先は R2（Cloudflare内・無料枠10GB）。毎時、変更があったときだけ丸ごとJSONで保存し、30日で消す。
+// Drive へは管理画面からダウンロードして置く（Worker から Google の認証を持たないため）
+const BK_TABLES = ['events', 'days', 'rows', 'cells', 'teams', 'finalists', 'mc_blocks', 'mc_history', 'vision_items', 'live_events', 'members', 'perm_groups', 'member_groups', 'notif_prefs', 'perm_audit'];
+async function fullExport(env) {
+  const tables = {};
+  for (const t of BK_TABLES) tables[t] = (await env.DB.prepare(`SELECT * FROM ${t}`).all()).results;
+  return { format: 'quez-backup', formatVersion: 1, app: env.APP_VERSION, exportedAt: now(), tables };
+}
+async function backupToR2(env, reason, force = false) {
+  if (!env.BACKUP) return { ok: false, error: 'バックアップの保存先（R2: BACKUP）が設定されていません' };
+  const data = await fullExport(env);
+  const hash = await sha256hex(JSON.stringify(data.tables));
+  const last = await env.BACKUP.get('quez/latest.hash');
+  if (!force && last && (await last.text()) === hash) return { ok: true, skipped: true };
+  const body = JSON.stringify(data);
+  const jst = new Date(Date.now() + 9 * 3600_000).toISOString();
+  const key = `quez/${jst.slice(0, 10)}/${jst.slice(11, 19).replace(/:/g, '')}_${reason}.json`;
+  await env.BACKUP.put(key, body, { httpMetadata: { contentType: 'application/json' }, customMetadata: { hash, reason } });
+  await env.BACKUP.put('quez/latest.hash', hash);
+  return { ok: true, key, bytes: body.length };
+}
+async function pruneBackups(env, keepDays = 30) {
+  if (!env.BACKUP) return;
+  const cutoff = new Date(Date.now() + 9 * 3600_000 - keepDays * 86400_000).toISOString().slice(0, 10);
+  let cursor;
+  do {
+    const l = await env.BACKUP.list({ prefix: 'quez/', cursor });
+    for (const o of l.objects) { const d = o.key.slice(5, 15); if (/^\d{4}-\d{2}-\d{2}$/.test(d) && d < cutoff) await env.BACKUP.delete(o.key); }
+    cursor = l.truncated ? l.cursor : null;
+  } while (cursor);
+}
+// JSON の配列を、1つの値が大きくなりすぎない塊に分ける
+function chunked(list, maxBytes = 400_000) {
+  const out = []; let cur = []; let size = 0;
+  for (const x of list) { const n = JSON.stringify(x).length; if (cur.length && size + n > maxBytes) { out.push(cur); cur = []; size = 0; } cur.push(x); size += n; }
+  if (cur.length) out.push(cur);
+  return out;
+}
+// バックアップから、指定した日の台本（行・キュー・原稿と履歴・送出表・ファイナリスト・その日の団体）を戻す。
+// 本番の進行記録（GO）と権限は戻さない。戻す前に今の状態を必ず R2 に保存し、1回の batch で入れ替える（途中で失敗したら何も変わらない）
+async function restoreFrom(env, user, b, dayIds) {
+  if (b?.format !== 'quez-backup' || !b.tables) return err(400, 'バックアップの形が違います');
+  const T = b.tables;
+  const days = dayIds === 'all' || !dayIds ? (T.days || []).map((d) => d.id) : [].concat(dayIds);
+  if (!days.length || days.some((d) => !(T.days || []).find((x) => x.id === d))) return err(400, 'バックアップに無い日が指定されています');
+  const pre = await backupToR2(env, 'before-restore', true);
+  if (!pre.ok) return err(400, `戻す前の保存ができないので中止しました: ${pre.error}`);
+  const cols = {};
+  for (const t of ['events', 'days', 'teams', 'rows', 'cells', 'mc_blocks', 'mc_history', 'vision_items', 'finalists']) {
+    cols[t] = (await env.DB.prepare(`PRAGMA table_info(${t})`).all()).results.map((c) => c.name);
+  }
+  const daySet = new Set(days);
+  const rowIds = new Set((T.rows || []).filter((r) => daySet.has(r.day_id)).map((r) => r.id));
+  const pick = (t, f) => (T[t] || []).filter(f);
+  const st = [];
+  const ins = (t, list, upsertKey) => {
+    const c = cols[t].filter((x) => list.some((r) => x in r));
+    if (!list.length || !c.length) return;
+    const sel = c.map((x) => `json_extract(value, '$.${x}')`).join(',');
+    const tail = upsertKey ? ` WHERE true ON CONFLICT(${upsertKey}) DO UPDATE SET ${c.filter((x) => x !== upsertKey).map((x) => `${x}=excluded.${x}`).join(',')}` : '';
+    for (const part of chunked(list)) st.push(env.DB.prepare(`INSERT ${upsertKey ? '' : 'OR REPLACE '}INTO ${t} (${c.join(',')}) SELECT ${sel} FROM json_each(?)${tail}`).bind(JSON.stringify(part)));
+  };
+  for (const d of days) {
+    const inDay = '(SELECT id FROM rows WHERE day_id=?)';
+    st.push(env.DB.prepare(`DELETE FROM cells WHERE row_id IN ${inDay}`).bind(d));
+    st.push(env.DB.prepare(`DELETE FROM mc_history WHERE row_id IN ${inDay}`).bind(d));
+    st.push(env.DB.prepare(`DELETE FROM mc_blocks WHERE row_id IN ${inDay}`).bind(d));
+    st.push(env.DB.prepare(`DELETE FROM vision_items WHERE row_id IN ${inDay}`).bind(d));
+    st.push(env.DB.prepare('DELETE FROM finalists WHERE day_id=?').bind(d));
+    st.push(env.DB.prepare('DELETE FROM rows WHERE day_id=?').bind(d));
+  }
+  ins('events', T.events || [], 'id');
+  ins('days', pick('days', (x) => daySet.has(x.id)), 'id');
+  ins('teams', pick('teams', (x) => daySet.has(x.day_id)), 'key');
+  ins('rows', pick('rows', (x) => daySet.has(x.day_id)));
+  ins('cells', pick('cells', (x) => rowIds.has(x.row_id)));
+  ins('mc_blocks', pick('mc_blocks', (x) => rowIds.has(x.row_id)));
+  ins('mc_history', pick('mc_history', (x) => rowIds.has(x.row_id)));
+  ins('vision_items', pick('vision_items', (x) => rowIds.has(x.row_id)));
+  ins('finalists', pick('finalists', (x) => daySet.has(x.day_id)));
+  st.push(hist(env, 'restore', days.join(','), null, { preBackup: pre.key }, { from: b.exportedAt, days }, user.email));
+  await env.DB.batch(st);
+  DAY_IDS.at = 0;
+  await publish(env, days, { k: 'reload' }, { k: 'reload' });
+  await notify(env, { kind: 'import', title: `バックアップから戻しました（${days.join('・')}）`, body: `${b.exportedAt} の状態へ。戻す前の状態は ${pre.key}`, actor: user.email });
+  return json({ ok: true, days, rows: [...rowIds].length, preBackup: pre.key });
 }
 
 // ---------- 本番 ----------
@@ -335,8 +466,8 @@ function liveStub(env, dayId) {
 
 // 停止・取り消しした人の、開いたままの本番接続をすべての日で切る
 async function kickEverywhere(env, tag) {
-  const days = (await env.DB.prepare('SELECT id FROM days').all()).results;
-  await Promise.all(days.map((d) => liveStub(env, d.id).fetch('https://live/kick', { method: 'POST', body: JSON.stringify({ tag }) }).catch(() => null)));
+  const days = await allDayIds(env);
+  await Promise.all(days.map((d) => liveStub(env, d).fetch('https://live/kick', { method: 'POST', body: JSON.stringify({ tag }) }).catch(() => null)));
 }
 
 async function liveLog(env, dayId, ev) {
@@ -399,7 +530,10 @@ async function api(req, env, url, user) {
 
   if (seg[1] === 'day' && seg[2] && m === 'GET') {
     if (!can(user, 'read:all') && user.role !== 'guest') return err(403, '権限がありません');
+    // 先に部屋の通し番号を聞いてから D1 を読む（読んでいる間の変更は、あとで差分として届く）
+    const dv = await liveStub(env, seg[2]).fetch('https://live/drev').then((r) => r.json()).catch(() => null);
     const b = await dayBundle(env, user, seg[2]);
+    if (b && dv) { b.drev = dv.drev; b.depoch = dv.epoch; }
     return b ? json(b) : err(404, '日がありません');
   }
 
@@ -416,17 +550,40 @@ async function api(req, env, url, user) {
       const id = `r_${randomToken(8)}`;
       await env.DB.prepare('INSERT INTO rows (id,day_id,sort,kind,title,duration_min,updated_by,updated_at) VALUES (?,?,?,?,?,?,?,?)')
         .bind(id, body.dayId, (a + bnext) / 2, body.kind || 'segment', String(body.title || '新しい行').slice(0, 200), Number(body.duration_min) || 0, user.email, now()).run();
-      return json({ row: await env.DB.prepare('SELECT * FROM rows WHERE id=?').bind(id).first() });
+      const row = await env.DB.prepare('SELECT * FROM rows WHERE id=?').bind(id).first();
+      await hist(env, 'row', id, body.dayId, null, row, user.email).run();
+      await publish(env, body.dayId, { k: 'row', d: row }, { k: 'row', d: guestRow(row) });
+      return json({ row });
     }
     if (m === 'POST' && seg[2] === 'reorder') {
       const ids = Array.isArray(body.ids) ? body.ids : [];
       await env.DB.batch(ids.map((id, i) => env.DB.prepare('UPDATE rows SET sort=?, version=version+1, updated_by=?, updated_at=? WHERE id=? AND day_id=?').bind(i + 1, user.email, now(), id, body.dayId)));
+      const rows = await rowsOf(env, body.dayId);
+      await publish(env, body.dayId, { k: 'rows', d: rows }, { k: 'rows', d: rows.map(guestRow) });
       return json({ ok: true });
     }
     if (m === 'PATCH' && seg[2]) return patchRow(env, user, seg[2], body);
     if (m === 'DELETE' && seg[2]) {
+      const before = await env.DB.prepare('SELECT * FROM rows WHERE id=?').bind(seg[2]).first();
+      if (!before || before.deleted) return err(404, '行がありません');
       const r = await env.DB.prepare('UPDATE rows SET deleted=1, version=version+1, updated_by=?, updated_at=? WHERE id=? AND version=?').bind(user.email, now(), seg[2], body.version).run();
-      return r.meta.changes ? json({ ok: true }) : err(409, '他の人が先にこの行を変更しました');
+      if (!r.meta.changes) return err(409, '他の人が先にこの行を変更しました');
+      const row = await env.DB.prepare('SELECT * FROM rows WHERE id=?').bind(seg[2]).first();
+      await hist(env, 'row', row.id, row.day_id, before, row, user.email).run();
+      await publish(env, row.day_id, { k: 'row', d: row }, { k: 'row', d: guestRow(row) });
+      await notify(env, { kind: 'row', title: `行を消しました: ${before.title || before.id}`, body: '「管理 → 消した行」から戻せます', dayId: row.day_id, rowId: row.id, actor: user.email });
+      return json({ ok: true });
+    }
+    if (m === 'POST' && seg[2] && seg[3] === 'restore') {
+      // 消した行を戻す（キュー・原稿・送出表は消していないので、そのまま戻る）
+      const before = await env.DB.prepare('SELECT * FROM rows WHERE id=?').bind(seg[2]).first();
+      if (!before || !before.deleted) return err(404, '戻す行がありません');
+      await env.DB.prepare('UPDATE rows SET deleted=0, version=version+1, updated_by=?, updated_at=? WHERE id=?').bind(user.email, now(), before.id).run();
+      const row = await env.DB.prepare('SELECT * FROM rows WHERE id=?').bind(before.id).first();
+      await hist(env, 'row', row.id, row.day_id, before, row, user.email).run();
+      await publish(env, row.day_id, { k: 'row', d: row }, { k: 'row', d: guestRow(row) });
+      await notify(env, { kind: 'row', title: `行を戻しました: ${row.title || row.id}`, dayId: row.day_id, rowId: row.id, actor: user.email });
+      return json({ row });
     }
   }
 
@@ -444,8 +601,12 @@ async function api(req, env, url, user) {
     const sets = [], vals = [];
     for (const f of F) if (f in body) { sets.push(`${f}=?`); vals.push(body[f] === '' ? null : body[f]); }
     if (!sets.length) return json({ team: t });
-    await env.DB.prepare(`UPDATE teams SET ${sets.join(',')}, version=version+1, updated_by=?, updated_at=? WHERE key=? AND version=?`).bind(...vals, user.email, now(), t.key, t.version).run();
-    return json({ team: await env.DB.prepare('SELECT * FROM teams WHERE key=?').bind(t.key).first() });
+    const r = await env.DB.prepare(`UPDATE teams SET ${sets.join(',')}, version=version+1, updated_by=?, updated_at=? WHERE key=? AND version=?`).bind(...vals, user.email, now(), t.key, t.version).run();
+    if (!r.meta.changes) return err(409, '他の人が先に変更しました', { current: await env.DB.prepare('SELECT * FROM teams WHERE key=?').bind(t.key).first() });
+    const team = await env.DB.prepare('SELECT * FROM teams WHERE key=?').bind(t.key).first();
+    await hist(env, 'team', t.key, t.day_id, t, team, user.email).run();
+    await publish(env, t.day_id || await allDayIds(env), { k: 'team', d: team }, { k: 'team', d: guestTeam(team) });
+    return json({ team });
   }
 
   if (seg[1] === 'finalists' && seg[2] && m === 'PUT') {
@@ -456,6 +617,9 @@ async function api(req, env, url, user) {
       ON CONFLICT(day_id,slot_group,slot_index) DO UPDATE SET team_key=excluded.team_key, set_by=excluded.set_by, set_at=excluded.set_at`)
       .bind(seg[2], f.slot_group, Number(f.slot_index), f.team_key || null, user.email, now()));
     if (st.length) await env.DB.batch(st);
+    const fin = (await env.DB.prepare('SELECT * FROM finalists WHERE day_id=?').bind(seg[2]).all()).results;
+    await hist(env, 'finalists', seg[2], seg[2], null, fin, user.email).run();
+    await publish(env, seg[2], { k: 'finalists', d: fin }, { k: 'finalists', d: fin.map(guestFin) });
     await notify(env, { kind: 'finalist', title: 'ファイナリスト枠を更新', body: `${list.length}枠`, dayId: seg[2], actor: user.email });
     return json({ ok: true });
   }
@@ -463,22 +627,50 @@ async function api(req, env, url, user) {
   if (seg[1] === 'vision') {
     if (!can(user, 'edit:vision')) return err(403, '送出表を直す権限がありません');
     const body = await req.json().catch(() => ({}));
+    const dayOf = async (rowId) => (await env.DB.prepare('SELECT day_id FROM rows WHERE id=?').bind(rowId).first())?.day_id;
+    if (m === 'POST' && seg[2] === 'restore') {
+      // 消した送出を戻す（変更履歴に残した中身から）
+      const hrec = await env.DB.prepare("SELECT * FROM edit_history WHERE id=? AND kind='vision' AND after IS NULL").bind(Number(body.historyId)).first();
+      if (!hrec) return err(404, '戻す送出がありません');
+      const v = JSON.parse(hrec.before);
+      if (await env.DB.prepare('SELECT id FROM vision_items WHERE id=?').bind(v.id).first()) return err(409, 'もう戻っています');
+      await env.DB.prepare('INSERT INTO vision_items (id,row_id,sort,kind,label,image_ref,note,version,updated_by,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)')
+        .bind(v.id, v.row_id, v.sort, v.kind, v.label, v.image_ref, v.note, (v.version || 1) + 1, user.email, now()).run();
+      const item = await env.DB.prepare('SELECT * FROM vision_items WHERE id=?').bind(v.id).first();
+      await hist(env, 'vision', v.id, hrec.day_id, null, item, user.email).run();
+      await publish(env, hrec.day_id, { k: 'vision', d: item });
+      return json({ item });
+    }
     if (m === 'POST') {
       const id = `v_${randomToken(8)}`;
+      const dayId = await dayOf(body.rowId);
+      if (!dayId) return err(404, '行がありません');
       await env.DB.prepare('INSERT INTO vision_items (id,row_id,sort,kind,label,image_ref,note,updated_by,updated_at) VALUES (?,?,?,?,?,?,?,?,?)')
         .bind(id, body.rowId, Number(body.sort) || Date.now(), body.kind || 'graphic', String(body.label || '').slice(0, 200), body.imageRef || null, body.note || null, user.email, now()).run();
-      return json({ item: await env.DB.prepare('SELECT * FROM vision_items WHERE id=?').bind(id).first() });
+      const item = await env.DB.prepare('SELECT * FROM vision_items WHERE id=?').bind(id).first();
+      await hist(env, 'vision', id, dayId, null, item, user.email).run();
+      await publish(env, dayId, { k: 'vision', d: item });
+      return json({ item });
     }
     if (m === 'PATCH' && seg[2]) {
       const v = await env.DB.prepare('SELECT * FROM vision_items WHERE id=?').bind(seg[2]).first();
       if (!v) return err(404, 'ありません');
       if (body.version !== v.version) return err(409, '他の人が先に変更しました', { current: v });
-      await env.DB.prepare('UPDATE vision_items SET kind=?, label=?, image_ref=?, note=?, version=version+1, updated_by=?, updated_at=? WHERE id=?')
-        .bind(body.kind ?? v.kind, body.label ?? v.label, body.imageRef ?? v.image_ref, body.note ?? v.note, user.email, now(), v.id).run();
-      return json({ item: await env.DB.prepare('SELECT * FROM vision_items WHERE id=?').bind(v.id).first() });
+      const r = await env.DB.prepare('UPDATE vision_items SET kind=?, label=?, image_ref=?, note=?, version=version+1, updated_by=?, updated_at=? WHERE id=? AND version=?')
+        .bind(body.kind ?? v.kind, body.label ?? v.label, body.imageRef ?? v.image_ref, body.note ?? v.note, user.email, now(), v.id, v.version).run();
+      if (!r.meta.changes) return err(409, '他の人が先に変更しました', { current: await env.DB.prepare('SELECT * FROM vision_items WHERE id=?').bind(v.id).first() });
+      const item = await env.DB.prepare('SELECT * FROM vision_items WHERE id=?').bind(v.id).first();
+      const dayId = await dayOf(v.row_id);
+      await hist(env, 'vision', v.id, dayId, v, item, user.email).run();
+      await publish(env, dayId, { k: 'vision', d: item });
+      return json({ item });
     }
     if (m === 'DELETE' && seg[2]) {
-      await env.DB.prepare('DELETE FROM vision_items WHERE id=?').bind(seg[2]).run();
+      const v = await env.DB.prepare('SELECT * FROM vision_items WHERE id=?').bind(seg[2]).first();
+      if (!v) return err(404, 'ありません');
+      const dayId = await dayOf(v.row_id);
+      await env.DB.batch([env.DB.prepare('DELETE FROM vision_items WHERE id=?').bind(v.id), hist(env, 'vision', v.id, dayId, v, null, user.email)]);
+      await publish(env, dayId, { k: 'vision-del', id: v.id });
       return json({ ok: true });
     }
   }
@@ -486,7 +678,9 @@ async function api(req, env, url, user) {
   if (seg[1] === 'mc' && seg[2] && seg[3]) return mcRoute(env, user, req, seg[2], seg[3]);
 
   if (p === '/api/notifications' && m === 'GET') {
-    const list = (await env.DB.prepare('SELECT * FROM notifications ORDER BY id DESC LIMIT 200').all()).results
+    // after= 端末が持っている最後の番号。新しい分だけ読む（主キーの範囲読みなので読み込み行数＝新着の数）
+    const after = Math.max(0, Number(url.searchParams.get('after')) || 0);
+    const list = (await env.DB.prepare('SELECT * FROM notifications WHERE id>? ORDER BY id DESC LIMIT ?').bind(after, after ? 100 : 50).all()).results
       .filter((n) => !n.dept || can(user, 'read:dept', { dept: n.dept }));
     const seen = await env.DB.prepare('SELECT last_seen_id FROM notif_reads WHERE email=?').bind(user.email).first();
     return json({ items: user.role === 'guest' ? [] : list, lastSeen: seen?.last_seen_id || 0 });
@@ -503,6 +697,60 @@ async function api(req, env, url, user) {
     await env.DB.prepare(`INSERT INTO notif_prefs (email,kinds,depts,digest_min) VALUES (?,?,?,?) ON CONFLICT(email) DO UPDATE SET kinds=excluded.kinds, depts=excluded.depts, digest_min=excluded.digest_min`)
       .bind(user.email, JSON.stringify(b.kinds || []), JSON.stringify(b.depts || []), Math.min(240, Math.max(10, Number(b.digest_min) || 30))).run();
     return json({ ok: true });
+  }
+
+  // ---- 変更履歴・消したもの ----
+  if (p === '/api/history' && m === 'GET') {
+    const kind = url.searchParams.get('kind') || '';
+    const key = url.searchParams.get('key') || '';
+    if (!['cell', 'row', 'vision', 'team'].includes(kind) || !key) return err(400, 'kind と key が必要です');
+    if (kind === 'cell' ? !can(user, 'read:dept', { dept: key.split('|')[1] }) : !can(user, 'read:all')) return err(403, '権限がありません');
+    return json({ history: (await env.DB.prepare('SELECT id,kind,key,before,after,by,at FROM edit_history WHERE kind=? AND key=? ORDER BY id DESC LIMIT 50').bind(kind, key).all()).results });
+  }
+  if (seg[1] === 'trash' && seg[2] && m === 'GET') {
+    if (!can(user, 'read:all')) return err(403, '権限がありません');
+    const rows = (await env.DB.prepare('SELECT * FROM rows WHERE day_id=? AND deleted=1 ORDER BY updated_at DESC').bind(seg[2]).all()).results;
+    const vis = (await env.DB.prepare("SELECT id, key, before, by, at FROM edit_history WHERE day_id=? AND kind='vision' AND after IS NULL ORDER BY id DESC LIMIT 100").bind(seg[2]).all()).results;
+    return json({ rows, vision: vis });
+  }
+
+  // ---- バックアップ（R2）・復元 ----
+  if (p === '/api/backups' && m === 'GET') {
+    if (!can(user, 'admin') && !can(user, 'upload')) return err(403, '権限がありません');
+    if (!env.BACKUP) return json({ enabled: false, items: [] });
+    const l = await env.BACKUP.list({ prefix: 'quez/', limit: 1000 });
+    const items = l.objects.filter((o) => o.key.endsWith('.json')).map((o) => ({ key: o.key, size: o.size, uploaded: o.uploaded })).sort((a, b) => (a.key < b.key ? 1 : -1)).slice(0, 200);
+    return json({ enabled: true, items });
+  }
+  if (p === '/api/backups' && m === 'POST') {
+    if (!can(user, 'admin') && !can(user, 'upload')) return err(403, '権限がありません');
+    const r = await backupToR2(env, 'manual', true);
+    return r.ok ? json(r) : err(400, r.error);
+  }
+  if (p === '/api/backup-json' && m === 'GET') {
+    if (!can(user, 'admin') && !can(user, 'upload')) return err(403, '権限がありません');
+    const jst = new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 16).replace(/[-:T]/g, '');
+    return json(await fullExport(env), 200, { 'Content-Disposition': `attachment; filename="quez-backup-${jst}.json"` });
+  }
+  if (p === '/api/backups/download' && m === 'GET') {
+    if (!can(user, 'admin') && !can(user, 'upload')) return err(403, '権限がありません');
+    const key = url.searchParams.get('key') || '';
+    if (!env.BACKUP || !key.startsWith('quez/') || !key.endsWith('.json')) return err(404, 'ありません');
+    const o = await env.BACKUP.get(key);
+    if (!o) return err(404, 'ありません');
+    return new Response(o.body, { headers: { 'Content-Type': 'application/json', 'Content-Disposition': `attachment; filename="${key.split('/').slice(1).join('_')}"` } });
+  }
+  if (p === '/api/restore' && m === 'POST') {
+    if (!can(user, 'admin')) return err(403, '復元は管理人だけです');
+    const b = await req.json().catch(() => null);
+    if (b?.confirm !== '復元') return err(400, '確認の文字が違います');
+    let data = b.backup;
+    if (!data && b.key) {
+      const o = env.BACKUP && String(b.key).startsWith('quez/') ? await env.BACKUP.get(String(b.key)) : null;
+      if (!o) return err(404, 'バックアップがありません');
+      data = await o.json();
+    }
+    return restoreFrom(env, user, data, b.days);
   }
 
   // ---- 管理 ----
@@ -553,9 +801,9 @@ async function api(req, env, url, user) {
       return json({ text: await chapters(env, dayId, ss) });
     }
     const stub = liveStub(env, dayId);
-    const who = { 'x-quez-actor': encodeURIComponent(user.email), 'x-quez-tag': user.tag || '', 'x-quez-guest': isGuest ? '1' : '0', 'x-quez-exp': String(user.exp || 0) };
+    const who = { 'x-quez-actor': encodeURIComponent(user.email), 'x-quez-tag': user.tag || '', 'x-quez-guest': isGuest ? '1' : '0', 'x-quez-exp': String(user.exp || 0), 'x-quez-scope': isGuest ? user.scope || '' : '' };
     const fwd = (path, init = {}) => stub.fetch(`https://live/${path}`, { ...init, headers: { ...who, ...(init.headers || {}) } });
-    if (op === 'ws') return fwd('ws', { headers: { Upgrade: req.headers.get('Upgrade') || '' } });
+    if (op === 'ws') return fwd(`ws${url.search}`, { headers: { Upgrade: req.headers.get('Upgrade') || '' } });
     if (m === 'GET' && !op) return fwd('state');
     if (isGuest) return err(403, '閲覧専用です');
     const body = await req.json().catch(() => ({}));
@@ -799,9 +1047,23 @@ export default {
     const url = new URL(req.url);
     // 開発時だけ: D1の読み書き行数を数えて応答ヘッダに出す（無料枠の負荷見積もり用）
     if (env.DEV_LOGIN === '1' && isLocal(url) && env.DB) {
+      if (url.pathname === '/api/dev/meter') {
+        // 模擬テスト用: これまでの合計（Workerリクエスト数・D1読み書き行数・部屋ごとのDO）。?reset=1 で0に戻す
+        const rooms = {};
+        for (const d of await allDayIds(env)) {
+          const st = liveStub(env, d);
+          rooms[d] = await (await st.fetch(url.searchParams.get('reset') ? 'https://live/meter-reset' : 'https://live/meter', { method: url.searchParams.get('reset') ? 'POST' : 'GET' })).json();
+        }
+        const out = { ...METER, paths: { ...METER.paths }, rooms };
+        if (url.searchParams.get('reset')) Object.assign(METER, { req: 0, r: 0, w: 0, paths: {} });
+        return json(out);
+      }
       const meter = { r: 0, w: 0 };
       env = { ...env, DB: meterDb(env.DB, meter) };
       const res = await this.fetch2(req, env, url);
+      METER.req++; METER.r += meter.r; METER.w += meter.w;
+      const pk = `${req.method} ${url.pathname.replace(/\/(d\d+|r_\w+|d\d+-[\w-]+|v_\w+)/g, '/:id').replace(/\/api\/(cells|mc)\/[^/]+/, '/api/$1/:id')}`;
+      const e = (METER.paths[pk] ||= { n: 0, r: 0, w: 0 }); e.n++; e.r += meter.r; e.w += meter.w;
       if (res.status === 101) return res;
       const out = new Response(res.body, res);
       out.headers.set('x-quez-rows-read', String(meter.r));
@@ -834,10 +1096,14 @@ export default {
     }
   },
   async scheduled(_ev, env) {
+    // 毎時: 変更があればバックアップ（無ければ何もしない）。朝3時台に30日より古いものを消す
+    try { await backupToR2(env, 'hourly'); } catch (e) { console.error('backup', e); }
+    if (new Date(Date.now() + 9 * 3600_000).getUTCHours() === 3) { try { await pruneBackups(env); } catch (e) { console.error('prune', e); } }
     await digest(env);
   },
 };
 
+const METER = { req: 0, r: 0, w: 0, paths: {} };
 function meterDb(db, m) {
   const add = (meta) => { if (meta) { m.r += meta.rows_read || 0; m.w += meta.rows_written || 0; } };
   const wrap = (st) => new Proxy(st, {

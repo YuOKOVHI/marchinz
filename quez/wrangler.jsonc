@@ -7,7 +7,7 @@
   "assets": {
     "directory": "public",
     "binding": "ASSETS",
-    "run_worker_first": true,
+    "run_worker_first": ["/api/*", "/auth/*", "/g/*"],
     "not_found_handling": "single-page-application"
   },
   "d1_databases": [
@@ -17,8 +17,12 @@
     "bindings": [{ "name": "LIVE", "class_name": "LiveRoom" }]
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["LiveRoom"] }],
+  // バックアップの保存先（R2・無料枠10GB）。本番では bucket を作ってから（優さんの承認後）
+  "r2_buckets": [{ "binding": "BACKUP", "bucket_name": "quez-backup" }],
+  // 毎時17分: 変更があればバックアップ・メール通知のまとめ送信
+  "triggers": { "crons": ["17 * * * *"] },
   "vars": {
-    "APP_VERSION": "0.1.4",
+    "APP_VERSION": "0.1.5",
     "GOOGLE_CLIENT_ID": "",
     "OWNER_EMAILS": "",
     "DEV_LOGIN": "0"

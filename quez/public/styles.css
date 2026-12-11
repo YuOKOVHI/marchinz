@@ -242,3 +242,14 @@ table.perm-matrix { border-collapse: collapse; width: max-content; min-width: 10
 .pc-h { font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 2px; }
 .pc-item { display: flex; gap: 6px; align-items: center; margin: 2px 0; color: var(--text); font-size: 13px; }
 @media print { .perm-matrix th.pl { height: 90px; } .perm-wrap { overflow: visible; border: 0; } .perm-matrix td.p-name, .perm-matrix thead th { position: static; } }
+
+/* ---- 未送信・要確認（オフラインの書き込み） ---- */
+.sync { background: #b35c00; color: #fff !important; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 700; text-decoration: none; margin-right: 6px; }
+.sync.bad { background: #b3261e; animation: syncblink 1.2s ease-in-out infinite alternate; }
+@keyframes syncblink { from { opacity: 1; } to { opacity: .65; } }
+.badge.pend { background: #fff1e0; color: #8a4500; border: 1px solid #e0a050; }
+td.cell.pending { outline: 2px dashed #e08a00; outline-offset: -3px; }
+.ob-item { border: 1px solid var(--line2); border-radius: 8px; padding: 10px; margin: 10px 0; }
+.ob-item.ob-conflict, .ob-item.ob-failed { border-color: #b3261e; background: #fff7f6; }
+.hist > div { border-top: 1px solid var(--line2); padding: 6px 0; }
+@media print { .sync { display: none; } }
