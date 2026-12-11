@@ -797,6 +797,20 @@ async function digest(env) {
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
+    // 開発時だけ: D1の読み書き行数を数えて応答ヘッダに出す（無料枠の負荷見積もり用）
+    if (env.DEV_LOGIN === '1' && isLocal(url) && env.DB) {
+      const meter = { r: 0, w: 0 };
+      env = { ...env, DB: meterDb(env.DB, meter) };
+      const res = await this.fetch2(req, env, url);
+      if (res.status === 101) return res;
+      const out = new Response(res.body, res);
+      out.headers.set('x-quez-rows-read', String(meter.r));
+      out.headers.set('x-quez-rows-written', String(meter.w));
+      return out;
+    }
+    return this.fetch2(req, env, url);
+  },
+  async fetch2(req, env, url) {
     try {
       if (!env.SESSION_SECRET) return err(500, 'SESSION_SECRET が未設定です');
       const a = await handleAuth(req, env, url);
@@ -823,6 +837,25 @@ export default {
     await digest(env);
   },
 };
+
+function meterDb(db, m) {
+  const add = (meta) => { if (meta) { m.r += meta.rows_read || 0; m.w += meta.rows_written || 0; } };
+  const wrap = (st) => new Proxy(st, {
+    get(t, k) {
+      if (k === 'bind') return (...a) => wrap(t.bind(...a));
+      if (k === 'all' || k === 'run') return async () => { const r = await t[k](); add(r.meta); return r; };
+      if (k === 'first') return async (col) => { const r = await t.all(); add(r.meta); const row = r.results[0] ?? null; return col ? (row ? row[col] : null) : row; };
+      const v = t[k]; return typeof v === 'function' ? v.bind(t) : v;
+    },
+  });
+  return new Proxy(db, {
+    get(t, k) {
+      if (k === 'prepare') return (q) => wrap(t.prepare(q));
+      if (k === 'batch') return async (sts) => { const rs = await t.batch(sts.map((x) => x.__raw || x)); rs.forEach((r) => add(r.meta)); return rs; };
+      const v = t[k]; return typeof v === 'function' ? v.bind(t) : v;
+    },
+  });
+}
 
 // テスト用に公開
 export const _internal = { compute, fmt };
