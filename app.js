@@ -3782,7 +3782,7 @@
     }
     return new Promise((resolve) => {
       const script = document.createElement("script");
-      script.src = "data.inline.js?v=data-a81fbaf5abd1";
+      script.src = "data.inline.js?v=data-00cc890f000b";
       script.async = true;
       script.onload = () => resolve(window.__MARCHINZ_DATA || null);
       script.onerror = () => resolve(null);
