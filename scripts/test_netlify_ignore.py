@@ -27,6 +27,7 @@ SEED = {
     'fetch_meta.json': '{}', 'pov_channel_cursors.json': '{}',
     'pov_ledger.json': '{}', 'pov_channel_watchlist.txt': 'seed',
     '大会動画リスト_POV.csv': 'seed', 'styles.css': 'body {}',
+    'schedule/events.json': '{}',
     'netlify.toml': (ROOT / 'netlify.toml').read_text(),
     '.github/workflows/media-update-check.yml': (ROOT / '.github/workflows/media-update-check.yml').read_text(),
 }
@@ -57,6 +58,8 @@ class IgnoreCommandTests(unittest.TestCase):
     def test_skip_cursor_only(self): self.run_case({'pov_channel_cursors.json': '{"checked":"today"}'}, 0)
     def test_build_code_without_cache(self): self.run_case({'styles.css': 'body {color:red}'}, 1, same_ref=True)
     def test_skip_data_without_cache(self): self.run_case({'data.json': '{"new":1}'}, 0, same_ref=True)
+    def test_skip_schedule_only(self): self.run_case({'schedule/events.json': '{"events":[1]}'}, 0)
+    def test_build_schedule_with_page(self): self.run_case({'schedule/events.json': '{"events":[1]}', 'styles.css': 'body{color:red}'}, 1)
     def test_skip_no_diff(self): self.run_case({}, 0)
     def test_skip_pov_data_and_keys(self):
         self.run_case({'大会動画リスト_POV.csv': 'new video', 'data.json': '{"new":1}',

@@ -15,6 +15,7 @@ DATA_FILES = {
     'marchinz-notes.inline.js', 'youtube-list/YouTubeリスト.csv',
     'youtube-list/youtube-list.inline.js', 'pov_ledger.json',
     'pov_channel_watchlist.txt', 'pov_channel_cursors.json',
+    'schedule/events.json',
 }
 CACHE_KEY = re.compile(rb'(data\.inline\.js\?v=)data-[0-9a-f]{12}(?=["\'])')
 
