@@ -69,3 +69,9 @@ html[data-mz-videos=off] .mz-dash-stats{grid-template-columns:1fr 1fr}
 /* ヘッダーの「ショウ動画一覧」は、ほかの文字と同じ軽さにする */
 .site-db-entry{padding:0 .5rem;background:none;color:#0f2138!important;font-size:12px;border-radius:8px}.site-brand-user-area .site-db-entry{padding:0 .3rem}
 @media(max-width:959px){#mz-team .tx em{padding-right:26px}}
+/* 「ショウ動画一覧」は黄色のボタン。見た目は高さ34px、押せる範囲は44px */
+.site-db-entry,.site-brand-user-area .site-db-entry{position:relative;z-index:0;min-height:44px;padding:0 13px}.site-db-entry::before{content:"";position:absolute;z-index:-1;inset:5px 0;border-radius:99px;background:#ffc247}
+@media(hover:hover){.site-db-entry:hover::before{background:#ffb41f}}
+@media(max-width:359px){.site-db-entry{padding:0 10px}}
+/* 幅の狭いスマホでログイン中は、2行にして収める */
+@media(max-width:359px){.site-brand-user-area .site-db-entry{display:inline-flex;justify-content:center;width:68px;padding:0;margin-right:.3rem;font-size:11px;line-height:1.25;white-space:normal;text-align:center;word-break:keep-all}.site-brand-user-area .site-db-entry::before{inset:4px 0;border-radius:12px}}
