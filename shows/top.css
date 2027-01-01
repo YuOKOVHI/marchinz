@@ -111,8 +111,14 @@ select.sw-c option{color:#0f2138}
 .mz-pv{display:inline-flex;align-items:center;gap:10px;min-height:44px;color:#fff;font:600 14px/1 var(--mz-font);cursor:pointer}.mz-pv input{width:20px;height:20px;margin:0;accent-color:#ffc247}.mz-pv small{margin-left:4px;font-size:12px;font-weight:400;color:#a9b9cf}
 
 /* 団体の種類(マーチング・スリークロス・海外) */
-.mz-sg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;border-radius:12px;background:rgba(255,255,255,.1);margin-top:10px}
-.mz-sg button{min-height:44px;padding:0 6px;border:0;border-radius:9px;background:none;color:#fff;font:600 13px/1.2 var(--mz-font);white-space:nowrap;cursor:pointer}.mz-sg small{font-size:11px;font-weight:400;color:#a9b9cf}
-.mz-sg [aria-pressed=true]{background:#fff;color:#0f2138}.mz-sg [aria-pressed=true] small{color:#5b6b80}.mz-sg button:disabled{opacity:.4;cursor:default}.mz-sg button:focus-visible{outline:3px solid #ffc247;outline-offset:2px}
-@media(min-width:900px){#swV{display:flex;align-items:center;gap:24px;margin-top:10px}.mz-sg{width:440px;margin-top:0}}
+@media(min-width:900px){#swV{display:flex;align-items:center;gap:24px;margin-top:10px}}
 #swK .mz-ask{margin:6px 0 10px}
+/* 大会のタブの団体ボタン。大会の種類とは別の行にする。スマホでは、ほかのタブと同じく出さない */
+.sw-pk{display:flex;flex-wrap:wrap;gap:6px;flex:0 0 100%;margin:0}@media(min-width:900px){#swV:has(.sw-pk){flex-wrap:wrap;gap:4px 24px}}@media(max-width:899px){.sw-pk{display:none}}
+/* 団体の一覧の見出し: 国内/海外と、あ・か・さ… */
+.sw .yj,.sw .yh,.sw .yk{grid-column:1/-1}.sw .yj{display:flex;flex-wrap:wrap;gap:6px;padding:4px 0}.sw .yj button{min-width:44px;min-height:44px;padding:0 12px;border:0;border-radius:12px;background:rgba(255,255,255,.12);color:#fff;font:700 15px/1 var(--mz-font);cursor:pointer}.sw .yj button:focus-visible{outline:3px solid var(--am);outline-offset:2px}@media(hover:hover){.sw .yj button:hover{background:rgba(255,255,255,.2)}}
+.sw .yh{margin:22px 0 0;color:#fff;font-size:18px;line-height:1.35;font-weight:800;scroll-margin-top:80px;outline:0}.sw .yh small{margin-left:10px;font-size:12px;font-weight:400;color:var(--mut)}.sw .yk{margin:16px 0 0;color:var(--am);font-size:15px;line-height:1.35;font-weight:800;scroll-margin-top:80px;outline:0}.sw .yh+.yk{margin-top:6px}
+.sw .yj.b button{padding:0 16px;border-radius:99px;font-size:14px}.sw .yj small{font-size:11px;font-weight:400;color:var(--mut)}
+.sw .ya{grid-column:1/-1;justify-self:center;min-height:44px;margin:12px 0 4px;padding:0 20px;border:0;border-radius:99px;background:rgba(255,255,255,.12);color:#fff;font:700 13px/1.3 var(--mz-font);cursor:pointer}.sw .ya:focus-visible{outline:3px solid var(--am);outline-offset:2px}@media(hover:hover){.sw .ya:hover{background:rgba(255,255,255,.2)}}
+/* 大会の一覧: 種類ごとの見出しの下に絵を並べる */
+.sw .sw-wall.ls.es{grid-template-columns:1fr 1fr;gap:8px}.sw-wall.es .sw-t{aspect-ratio:16/10}@media(min-width:600px){.sw .sw-wall.ls.es{grid-template-columns:repeat(3,1fr)}}@media(min-width:900px){.sw .sw-wall.ls.es{grid-template-columns:repeat(4,1fr)}}@media(min-width:1200px){.sw .sw-wall.ls.es{grid-template-columns:repeat(6,1fr)}}

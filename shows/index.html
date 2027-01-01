@@ -60,12 +60,12 @@ main:not(.op) .tb,main:not(.op) .ps{display:none}.f.tb{display:grid;grid-templat
 /* 押せる所: 面のある行と、黄色の矢印。ただの文字には付けない。確認中の値は、リンクに見える下線でなく印で示す(演技のページ) */
 .dt .go li{padding:4px 0;border:0}.dt .go a{min-height:52px;padding:9px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card);font-weight:600}.dt .go a>div{flex:1;min-width:0}.dt .go small{font-weight:400}.dt .go a::after,.r::after{content:"";flex:none;width:8px;height:8px;border:solid var(--acc);border-width:2px 2px 0 0;transform:rotate(45deg)}
 .dt .pl a::before{content:"";flex:none;width:28px;height:28px;border-radius:50%;background:var(--acc) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%230f2138'%3E%3Cpath d='M8 5v14l11-7z'/%3E%3C/svg%3E") center/16px no-repeat}.dt .pl a::after{display:none}
+.yj,.yh,.yk{grid-column:1/-1}.yj{display:flex;flex-wrap:wrap;gap:6px}.yj button{min-width:44px;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:inherit;font:700 15px/1 inherit;font-family:inherit;cursor:pointer}.yh{margin:18px 0 0;font-size:17px;font-weight:800;scroll-margin-top:16px;outline:0}.yh small{margin-left:10px;font-size:12px;font-weight:400;color:var(--ink2)}.yk{margin:10px 0 0;font-size:14px;font-weight:800;color:var(--ink2);scroll-margin-top:16px;outline:0}.yh+.yk{margin-top:0} .yj{margin:0 0 4px}.yj.b button{border-radius:99px;padding:0 16px;font-size:14px}.yj small{font-size:11px;font-weight:400;color:var(--ink2)}.yh{margin-bottom:0}.g+.yh,.ym+.yh{margin-top:28px}.yh+.g{margin-top:12px}.ya{grid-column:1/-1;justify-self:center;min-height:44px;margin:6px 0;padding:0 20px;border:1px solid var(--line);border-radius:99px;background:var(--card);color:inherit;font-size:13px;font-weight:700;font-family:inherit;cursor:pointer}.c.mr.ym{display:flex;align-items:center;justify-content:center;width:fit-content;max-width:100%;min-height:44px;height:auto;padding:0 20px;border:1px solid var(--line);background:var(--card);white-space:normal;text-align:center}@media(min-width:900px){.yh,.yk{scroll-margin-top:72px}}
 .tl{display:grid;grid-template-columns:1fr 1fr;gap:8px}.tl a{display:flex;align-items:center;gap:8px;min-height:56px;padding:9px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card)}.tl b{flex:1;min-width:0;font-size:13px;line-height:1.4;font-weight:700;overflow-wrap:anywhere}.tl small{flex:none;font-size:11px;color:var(--ink2)}.tl a::after{content:"";flex:none;width:7px;height:7px;border:solid var(--acc);border-width:2px 2px 0 0;transform:rotate(45deg)}@media(max-width:899px){.tl a{flex-wrap:wrap;position:relative;padding-right:28px;gap:0}.tl b{flex:0 0 100%}.tl a::after{position:absolute;right:13px;top:50%;margin-top:-4px}}@media(min-width:900px){.tl{grid-template-columns:repeat(4,1fr);gap:10px}.tl b{font-size:14px}}@media(hover:hover){.tl a:hover{background:var(--tint);border-color:var(--acc)}}
 .r{position:relative;padding-right:20px}.r::after{position:absolute;right:4px;top:50%;margin-top:-4px}
 .dt .mt .c,.dt .tm .c{min-height:44px;margin:4px 0 6px;color:#fff;white-space:normal;font-size:14px}.dt .c::after{content:"";flex:none;width:7px;height:7px;border:solid var(--acc);border-width:2px 2px 0 0;transform:rotate(45deg);margin-left:4px}.dt .c{border-color:var(--line);background:var(--card);min-height:44px}
 .dt h2{display:table;padding:3px 12px;border-radius:6px;background:var(--acc);color:var(--acc-ink);line-height:1.5;margin:30px 0 10px}.dt .w{text-decoration:none}.dt .w::after{content:"確認中";display:inline-block;margin-left:6px;padding:1px 7px;border-radius:99px;background:rgba(255,255,255,.14);color:#c6d2e2;font:600 10px/1.6 var(--font);vertical-align:middle;white-space:nowrap}
 @media(hover:hover){.dt .go a:hover,.dt .c:hover{background:var(--tint);border-color:var(--acc)}}.dt .go a:active,.r:active{background:var(--tint)}
-.sg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;border-radius:12px;background:rgba(255,255,255,.1);margin:0 0 12px;max-width:460px}.sg button{min-height:44px;padding:0 6px;border:0;border-radius:9px;background:none;color:#fff;font-size:13px;font-weight:600;white-space:nowrap}.sg small{font-size:11px;font-weight:400;color:var(--ink2)}.sg [aria-pressed=true]{background:#fff;color:#0f2138}.sg [aria-pressed=true] small{color:#5b6b80}.sg button:disabled{opacity:.4;cursor:default}.sg button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 .ask{margin-top:28px;padding-top:16px;border-top:1px solid rgba(255,255,255,.12);font-size:13px;line-height:1.8;color:var(--ink2)}.ask a{color:#fff;text-decoration:underline;text-underline-offset:3px}
 </style></head><body>
 <!--chrome:head-->
@@ -316,6 +316,7 @@ indexedDB.databases().then(function(l){if(!l.some(function(d){return d.name==="f
 </script>
 <script src="/marchinz-icons.js?v=2.59.0"></script>
 <noscript>このページの表示にはJavaScriptが必要です。</noscript>
+<script src="yomi.js?v=2.59.0"></script>
 <script src="db.js?v=9b8e521797"></script>
 <script>
 (function(){"use strict";
@@ -326,7 +327,7 @@ function yrs(f){return Object.keys(E).filter(function(k){return f(E[k])}).map(fu
 /* ショウ動画(動画のある演技だけ)と、マーチングデータベース(動画の無い演技も全部。db=1) */
 function yl(o){return o.db?YS:yrs(M)}
 function day(d){return d?d.replace(/-/g,"."):""}
-var SR=["日本マーチングバンド協会","マーチング祭","DCJ","スリークロス","DCI"],YS=yrs(function(){return true}),SI=Object.create(null);
+var SR=["日本マーチングバンド協会","マーチング祭","DCJ","スリークロス","DCI"],CO=[SR[0],SR[1],SR[3],SR[2],SR[4]],CN={"スリークロス":"MIX3","DCI":"DCI・海外"},YS=yrs(function(){return true}),SI=Object.create(null);
 Object.keys(E).forEach(function(id){E[id].id=id;E[id].r=[]});
 /* 演技は年度ごとのファイル。開いた年だけ読み、探す時は新しい年から順に全部読む */
 var LD={},HI=null;
@@ -335,7 +336,7 @@ function need(y){return LD[y]||(LD[y]=!D.yv[y]?Promise.resolve():get("y/"+y+".js
 function needH(){return HI?Promise.resolve():get("hist.json?v="+D.hv).then(function(h){HI=h})}
 /* 「POVを含む」。開いた時は、いつも含まない。POV は pl に分けてあり、押した時だけ動画に足す */
 var PVN=false;function ap(s){if(!s.L){s.L=s.l;s.H=s.h;s.Q=s.hq}var p=PVN&&s.pl;s.l=p?s.L.concat(p.map(function(x){return[x[0],0,5,x[1]]})):s.L;s.h=s.H||(p?p[0][0]:"");s.hq=s.H||!p?s.Q:1}
-function M(e){return PVN&&e.mp||e.m}
+function M(e){return e.m}
 function pvb(){return'<label class="pv"><input type="checkbox" data-pv'+(PVN?" checked":"")+'><span>POVを含む</span></label>'}
 function miss(ys){return ys.filter(function(y){return D.yv[y]&&!(LD[y]&&LD[y].ok)})}
 var EL=Object.keys(E).map(function(k){return E[k]}).sort(function(a,b){return(a.d||a.y)<(b.d||b.y)?1:-1});
@@ -358,11 +359,11 @@ function many(label,a,al){return(al?"":'<div class="f ch">'+a.map(function(x){re
 function head(o){
  var sc=o.tab==="h";
  function mo(u,t,on){var a='<a href="'+esc(U(u))+'"'+(on?' aria-current="page"':"")+">"+t+"</a>";return on?"<h1>"+a+"</h1>":a}
- return'<div class="hd"><nav class="mo" aria-label="表示の切り替え">'+mo({q:sc?"":o.q},"ショウ動画一覧",!o.db)+mo({db:1,q:sc?"":o.q},"マーチングデータベース",!!o.db)+"</nav><p>"+(sc?"<b>"+D.h.length.toLocaleString()+"</b>件":"<b>"+(o.db?D.n:PVN?D.vnp:D.vn).toLocaleString()+"</b>こ<span> ・ <b>"+(o.db?D.tn:PVN?D.vtp:D.vt).toLocaleString()+"</b>団体 ・ "+yl(o)[yl(o).length-1]+"–"+YS[0]+"</span>")+'</p><button type="button" class="fb" id="fb" aria-expanded="'+A.classList.contains("op")+'"><span>'+esc([sc&&"開催の記録",o.c,o.ar,o.y].filter(Boolean).join("・")||"絞り込む")+'</span></button></div><label class="q"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg><input id="q" type="search" autocomplete="off" enterkeyhint="search" aria-label="探す" placeholder="'+(sc?"大会名・会場・年で探す":"団体・ショウ・曲で探す")+'" value="'+esc(o.q)+'"><button id="x" aria-label="消す"'+(o.q?"":" hidden")+'>×</button></label>'+(o.db?'<div class="f tb">'+chip({db:1,c:o.c},"結果とショウ",!sc)+chip({tab:"h"},"開催の記録",sc)+"</div>":"")}
-function filt(o){return many("大会の種類",[[{db:o.db,q:o.q,y:o.y},"すべての大会",!o.c,"o"]].concat(SR.map(function(c){return[{db:o.db,q:o.q,y:o.y,c:c},c,o.c===c,"o"]})))+many("年度",[[{db:o.db,q:o.q,c:o.c},"全年度",!o.y,"o"]].concat(yl(o).map(function(y){return[{db:o.db,q:o.q,c:o.c,y:y},y+"年度",o.y===y,"o"]})),1)}
+ return'<div class="hd"><nav class="mo" aria-label="表示の切り替え">'+mo({q:sc?"":o.q},"ショウ動画一覧",!o.db)+mo({db:1,q:sc?"":o.q},"マーチングデータベース",!!o.db)+"</nav><p>"+(sc?"<b>"+D.h.length.toLocaleString()+"</b>件":"<b>"+(o.db?D.n:D.vn).toLocaleString()+"</b>"+(o.db?"こ":"本")+"<span> ・ <b>"+(o.db?D.tn:D.vt).toLocaleString()+"</b>団体 ・ "+yl(o)[yl(o).length-1]+"–"+YS[0]+"</span>")+'</p><button type="button" class="fb" id="fb" aria-expanded="'+A.classList.contains("op")+'"><span>'+esc([sc&&"開催の記録",o.c,o.ar,o.y].filter(Boolean).join("・")||"絞り込む")+'</span></button></div><label class="q"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg><input id="q" type="search" autocomplete="off" enterkeyhint="search" aria-label="探す" placeholder="'+(sc?"大会名・会場・年で探す":"団体・ショウ・曲で探す")+'" value="'+esc(o.q)+'"><button id="x" aria-label="消す"'+(o.q?"":" hidden")+'>×</button></label>'+(o.db?'<div class="f tb">'+chip({db:1,c:o.c},"結果とショウ",!sc)+chip({tab:"h"},"開催の記録",sc)+"</div>":"")}
+function filt(o){return many("大会の種類",[[{db:o.db,q:o.q,y:o.y},"すべての大会",!o.c,"o"]].concat(CO.map(function(c){return[{db:o.db,q:o.q,y:o.y,c:c},CN[c]||c,o.c===c,"o"]})))+many("年度",[[{db:o.db,q:o.q,c:o.c},"全年度",!o.y,"o"]].concat(yl(o).map(function(y){return[{db:o.db,q:o.q,c:o.c,y:y},y+"年度",o.y===y,"o"]})),1)}
 function ok(e,o){return(o.db||M(e))&&(!o.c||e.c===o.c)&&(!o.y||e.y===o.y)}
 function home(o){
- var h=head(o)+filt(o)+pvb()+'<div id="l">'+list(o)+"</div>";return h}
+ var h=head(o)+filt(o)+'<div id="l">'+list(o)+"</div>";return h}
 function list(o){
  if(o.q){var rest=miss(o.y?[o.y]:yl(o)).length,ws=o.q.split(/[\s　]+/).map(N).filter(Boolean),m=S.filter(function(s){return ok(s.ev,o)&&(o.db||s.l.length)&&ws.every(function(w){return s.k.indexOf(w)>=0})}).sort(function(a,b){return a.d<b.d?1:a.d>b.d?-1:ord(a,b)});
   if(!m.length)return'<p class="no">'+(rest?ERR||"探しています…":(o.db?"":"動画は")+"見つかりませんでした。")+"</p>"+(rest?"":dbl(o));
@@ -372,20 +373,25 @@ function list(o){
  /* 絵: ショウだけを撮った動画がある団体を、大会の新しい順に1団体1枚 */
  if(o.db)pick=[];else if(!o.y)pick=null;else ev.forEach(function(e){e.r.slice().sort(ord).forEach(function(s){if(s.l.length&&s.w&&s.h&&s.hq<3&&!sn[s.t]&&!sn[s.h]){sn[s.t]=sn[s.h]=1;pick.push(s)}})});
  function cat(c){return pick?pick.filter(function(s){return s.ev.c===c}):(D.p[c]||[]).map(function(a){return{i:a[0],t:a[1],w:a[2],h:a[3],q:{w:a[4]},ev:E[a[0].slice(0,-9)]}})}
- if(o.c)pick=cat(o.c);else{var by=SR.map(cat),mix=[];for(var i=0;mix.length<16&&i<16;i++)by.forEach(function(a){if(a[i])mix.push(a[i])});pick=mix}
+ if(o.c)pick=cat(o.c);else{var by=CO.map(cat),mix=[];for(var i=0;mix.length<16&&i<16;i++)by.forEach(function(a){if(a[i])mix.push(a[i])});pick=mix}
  return(pick.length?'<div class="h"><h2>ショウ</h2><span>新しい大会から</span></div><div class="rail">'+pick.slice(0,16).map(function(s){return'<a class="k" href="'+U({s:s.i})+'">'+th(s,1)+"<span><em>"+esc(s.t)+"</em><b>"+wv(s.w,s.q.w)+"</b><i>"+esc(s.ev.n)+"</i></span></a>"}).join("")+"</div>":"")+(o.db?"":teams(o))+
- '<div class="h"><h2>大会</h2><span>'+ev.length+'大会</span></div><div class="g">'+ev.slice(0,lim).map(function(e){var s=e.h?{h:e.h}:PVN&&e.hp?{h:e.hp}:"";return'<a class="k'+(s||!e.k?"":" nv")+'" href="'+U({e:e.id,v:o.db?"":1})+'">'+(s?th(s,1):"")+"<span><em>"+(day(e.d)||e.y+"年度 ・ 開催日は未確認")+"</em><b>"+esc(e.n)+"</b><i>"+(!o.db?"動画 "+M(e)+"演技":e.k?e.k+(e.z?"演技(分かっている団体だけ)":"演技"):e.x||"結果は未登録")+(e.v?" ・ "+esc(e.v):"")+"</i></span></a>"}).join("")+"</div>"+(ev.length>lim?'<button class="c mr" id="mr">もっと見る</button>':"")+dbl(o)+note()}
-/* 団体の一覧。国内の団体を先に、動画の多い順(DCIは予選・準決勝・決勝を別々に数えるので、混ぜると上を占める)。押すと団体ページ、ページの無い団体はその団体の演技へ */
-var tAll=false,TG="m";
-/* 団体の種類。開いた時はマーチング。選んだ種類に1つも無い年は、ある種類を出す */
-var GR=[["m","マーチング",[0,1,2]],["x","スリークロス",[3]],["o","海外",[4]]];
+ evs2(o,ev)+dbl(o)+note()}
+/* 大会の一覧。種類を選んでいない時は、協会・マーチング祭・MIX3・DCJ・DCI の順の見出しに分け、それぞれ新しい大会から */
+function evs2(o,ev){
+ function card(e){var s=e.h?{h:e.h}:"";return'<a class="k'+(s||!e.k?"":" nv")+'" href="'+U({e:e.id,v:o.db?"":1})+'">'+(s?th(s,1):"")+"<span><em>"+(day(e.d)||e.y+"年度 ・ 開催日は未確認")+"</em><b>"+esc(e.n)+"</b><i>"+(!o.db?"動画 "+M(e)+"本":e.k?e.k+(e.z?"演技(分かっている団体だけ)":"演技"):e.x||"結果は未登録")+(e.v?" ・ "+esc(e.v):"")+"</i></span></a>"}
+ var Y=window.MZYOMI,k=matchMedia("(max-width:899px)").matches?4:8,S=CO.map(function(c){return{c:c,t:CN[c]||c,l:ev.filter(function(e){return e.c===c})}}).filter(function(s){return s.l.length}),h='<div class="h"><h2>大会</h2><span>'+ev.length.toLocaleString()+"大会</span></div>";
+ if(o.c||S.length<2)return h+'<div class="g">'+ev.slice(0,lim).map(card).join("")+"</div>"+(ev.length>lim?'<button class="c mr" id="mr">もっと見る</button>':"");
+ return h+Y.bar(S.map(function(s){return["e"+s.t,s.c===SR[0]?"協会":s.t,s.l.length]}),"大会の種類へ移動"," b")+S.map(function(s){return Y.head(s.t,s.l.length.toLocaleString()+"大会 ・ 新しい順").replace('data-yk="','data-yk="e')+'<div class="g">'+s.l.slice(0,k).map(card).join("")+"</div>"+(s.l.length>k?'<a class="c mr ym" href="'+esc(U({db:o.db,y:o.y,c:s.c}))+'">'+s.t+"の大会をすべて見る("+s.l.length.toLocaleString()+")</a>":"")}).join("")}
+/* 団体の一覧。国内をあいうえお順、その下に海外をアルファベット順(並べ方は yomi.js)。押すと団体ページ、ページの無い団体はその団体の演技へ */
+var tAll={};
+/* 団体の見出し: 国内 → MIX3 → 海外(本人の決定 2027-01-02) */
+var GR=[["国内",[0,1,2]],["MIX3",[3]],["海外",[4]]];
 function teams(o){
- var i=SR.indexOf(o.c),T={m:[],x:[],o:[]},g=TG;
- if(o.y){var m={};S.forEach(function(s){if(!s.l.length||!ok(s.ev,o))return;var c=s.ev.c,k=c===SR[4]?"o":c===SR[3]?"x":"m",id=k+"|"+s.t,x=m[id];if(!x){x=m[id]=[s.t,"",0];T[k].push(x);D.tl.forEach(function(z){if(z[0]===s.t&&(!z[1]||z[1]===s.o))x[1]=z[1]})}x[2]++})}
- else GR.forEach(function(r){D.tl.forEach(function(x){var n=PVN&&x[3]||x[2],c=r[2].reduce(function(p,q){return p+(i<0||i===q?n[q]:0)},0);if(c)T[r[0]].push([x[0],x[1],c])})});
- if(!T[g].length)g=(GR.filter(function(r){return T[r[0]].length})[0]||[""])[0];if(!g)return"";
- var a=T[g].sort(function(x,y){return y[2]-x[2]||(x[0]<y[0]?-1:1)}),n=tAll?a.length:matchMedia("(max-width:899px)").matches?10:20;
- return'<div class="h"><h2>団体</h2><span>'+a.length.toLocaleString()+'団体 ・ 動画の多い順</span></div>'+(o.c?"":'<div class="sg" role="group" aria-label="団体の種類">'+GR.map(function(r){var c=T[r[0]].length;return'<button type="button" data-g="'+r[0]+'" aria-pressed="'+(r[0]===g)+'"'+(c?"":" disabled")+">"+r[1]+" <small>"+c.toLocaleString()+"</small></button>"}).join("")+"</div>")+'<div class="tl">'+a.slice(0,n).map(function(x){return'<a href="'+(x[1]?"/?o="+encodeURIComponent(x[1])+"#videos":esc(U({q:x[0],c:o.c,y:o.y})))+'"><b>'+esc(x[0])+"</b><small>"+x[2].toLocaleString()+"演技</small></a>"}).join("")+"</div>"+(a.length>n?'<button class="c mr" id="ta">すべての団体を見る('+a.length.toLocaleString()+")</button>":"")}
+ var i=SR.indexOf(o.c),T=[[],[],[]];
+ if(o.y){var m={};S.forEach(function(s){if(!s.l.length||!ok(s.ev,o))return;var c=s.ev.c,k=c===SR[4]?2:c===SR[3]?1:0,id=k+"|"+s.t,x=m[id];if(!x){x=m[id]=[s.t,"",0];T[k].push(x);D.tl.forEach(function(z){if(z[0]===s.t&&(!z[1]||z[1]===s.o))x[1]=z[1]})}x[2]++})}
+ else GR.forEach(function(r,k){D.tl.forEach(function(x){var c=r[1].reduce(function(p,q){return p+(i<0||i===q?x[2][q]:0)},0);if(c)T[k].push([x[0],x[1],c])})});
+ var n=Object.keys(T[0].concat(T[1],T[2]).reduce(function(a,x){a[x[0]+"|"+x[1]]=1;return a},{})).length;if(!n)return"";
+ return'<div class="h"><h2>団体</h2><span>'+n.toLocaleString()+'団体</span></div><div class="tl">'+window.MZYOMI.list(GR.map(function(r,k){return{t:r[0],l:T[k],lim:matchMedia("(max-width:899px)").matches?8:12}}),function(x){return x[0]},function(x){return'<a href="'+(x[1]?"/?o="+encodeURIComponent(x[1])+"#videos":esc(U({q:x[0],c:o.c,y:o.y})))+'"><b>'+esc(x[0])+"</b><small>"+x[2].toLocaleString()+"本</small></a>"},tAll)+"</div>"}
 /* 動画の無い演技も探せる所への案内(ショウ動画の側だけ) */
 function dbl(o){return o.db?"":'<p class="dbl"><a class="c o" href="'+esc(U({db:1,q:o.q,c:o.c,y:o.y}))+'">動画の無い演技も見る ›</a></p>'}
 function note(one){return'<p class="nt">'+(one?"「確認中」の印がある値は、まだ確かめられていません。":'<span class="w">点線の値</span>は確認中です。')+'得点は大会ごとに採点のしかたが違うため、別の大会どうしでは比べられません。出典が wiki・DCX・dci-archive の値は、公式の資料では確かめられていません。</p>'}
@@ -397,7 +403,7 @@ function event(o){var e=E[o.e];if(!e)return head({})+'<p class="no">大会が見
  var V=o.v&&M(e),R=V?e.r.filter(function(s){return s.l.length}):e.r;
  var rs=["決勝","部門決勝","準決勝","準々決勝","アソシエイト決勝","予選",""].filter(function(r){return R.some(function(s){return s.r===r})}),rd=rs.indexOf(o.rd)>=0&&o.rd?o.rd:rs[0],l=R.filter(function(s){return s.r===rd}),g={};
  l.forEach(function(s){(g[s.v]=g[s.v]||[]).push(s)});
- return'<div class="bar"><button class="bk" data-b>‹ 戻る</button>'+SH+'</div><div class="eh"><h1>'+esc(e.n)+"</h1><p>"+esc(e.c)+" ・ "+(day(e.d)||e.y+"年度 ・ 開催日は未確認")+(e.d2&&e.d2!==e.d?"–"+day(e.d2).slice(5):"")+(e.v?" ・ "+esc(e.v):"")+(e.x?" ・ "+esc(e.x):"")+"</p>"+org(e)+"</div>"+(V&&R.length<e.r.length?'<p class="vo"><span>動画のある'+R.length+'演技</span><a class="c o" href="'+U({e:e.id,rd:o.rd})+'">全'+e.r.length+"演技の結果を見る</a></p>":!V&&M(e)&&M(e)<e.r.length?'<p class="vo"><span>全'+e.r.length+'演技</span><a class="c o" href="'+U({e:e.id,v:1,rd:o.rd})+'">動画のある'+M(e)+"演技だけ見る</a></p>":"")+(e.mp?pvb():"")+(e.z?'<p class="nt al">全団体の結果は公式に残っていません。分かっている団体だけを載せています。</p>':"")+(/TOKYO OPEN/.test(e.n)?'<p class="nt al">TOKYO OPEN は年によって満点が違うため、ほかの年の得点とは比べられません。'+({2008:"この年の得点は40点分だけです。",2010:"この年の得点は40点分だけです。",2011:"この年は700点満点です。"}[e.y]||"")+"</p>":"")+(e.r.length?"":'<p class="no">'+(e.x?esc(e.x)+"のため、":"")+"演技の記録はありません。</p>")+(e.c==="日本マーチングバンド協会"&&e.y>"2013"&&e.y<"2020"&&e.r.some(function(s){return s.p})?'<p class="nt">高校・一般の順位は得点から数えたものです。主催者は順位を発表していません。</p>':"")+(rs.length>1?'<div class="f">'+rs.map(function(r){return chip({e:e.id,v:V?1:"",rd:r},r||"ラウンド不明",r===rd,R.filter(function(s){return s.r===r}).length,"o")}).join("")+"</div>":"")+
+ return'<div class="bar"><button class="bk" data-b>‹ 戻る</button>'+SH+'</div><div class="eh"><h1>'+esc(e.n)+"</h1><p>"+esc(e.c)+" ・ "+(day(e.d)||e.y+"年度 ・ 開催日は未確認")+(e.d2&&e.d2!==e.d?"–"+day(e.d2).slice(5):"")+(e.v?" ・ "+esc(e.v):"")+(e.x?" ・ "+esc(e.x):"")+"</p>"+org(e)+"</div>"+(V&&R.length<e.r.length?'<p class="vo"><span>動画のある'+R.length+'演技</span><a class="c o" href="'+U({e:e.id,rd:o.rd})+'">全'+e.r.length+"演技の結果を見る</a></p>":!V&&M(e)&&M(e)<e.r.length?'<p class="vo"><span>全'+e.r.length+'演技</span><a class="c o" href="'+U({e:e.id,v:1,rd:o.rd})+'">動画のある'+M(e)+"演技だけ見る</a></p>":"")+(e.z?'<p class="nt al">全団体の結果は公式に残っていません。分かっている団体だけを載せています。</p>':"")+(/TOKYO OPEN/.test(e.n)?'<p class="nt al">TOKYO OPEN は年によって満点が違うため、ほかの年の得点とは比べられません。'+({2008:"この年の得点は40点分だけです。",2010:"この年の得点は40点分だけです。",2011:"この年は700点満点です。"}[e.y]||"")+"</p>":"")+(e.r.length?"":'<p class="no">'+(e.x?esc(e.x)+"のため、":"")+"演技の記録はありません。</p>")+(e.c==="日本マーチングバンド協会"&&e.y>"2013"&&e.y<"2020"&&e.r.some(function(s){return s.p})?'<p class="nt">高校・一般の順位は得点から数えたものです。主催者は順位を発表していません。</p>':"")+(rs.length>1?'<div class="f">'+rs.map(function(r){return chip({e:e.id,v:V?1:"",rd:r},r||"ラウンド不明",r===rd,R.filter(function(s){return s.r===r}).length,"o")}).join("")+"</div>":"")+
  Object.keys(g).sort(function(a,b){return dk(a)-dk(b)||(a<b?-1:1)}).map(function(d){return'<div class="h"><h2>'+esc(d||"部門の記載なし")+"</h2><span>"+g[d].length+"団体</span></div>"+rows(g[d].sort(ord),0,l)}).join("")+(e.r.length?note():"")+ASK}
 var ASK='<p class="ask">ショウタイトルがわかる方は、<a target="_blank" rel="noopener" href="https://forms.gle/3BaxdMpTJ4YkHW3y9">連絡フォーム</a>または<a target="_blank" rel="noopener" href="https://x.com/marchinz2026">XのDM</a>よりご連絡いただけると嬉しいです。</p>';
 /* 大会元(主催者)のサイトと、その大会の公式ページ */
@@ -448,7 +454,8 @@ function fill(then){var o=read(),at=location.hash,ys=o.tab==="h"?[]:o.e?[(E[o.e]
  function bad(){if(at===location.hash){ERR="読み込めませんでした。電波の良い所で、もう一度開いてください。";then();ERR=""}}
  Promise.all(m.slice(0,12).map(need).concat(hn?[needH().catch(function(){})]:[])).then(function(){if(at!==location.hash)return;then();
   if(m.length>12)Promise.all(m.slice(12).map(need)).then(function(){if(at===location.hash)then()},bad)},bad)}
-var last="";function draw(){var o=read(),n=o.e||o.s;A.innerHTML=o.s?show(o):o.e?event(o):o.tab==="h"?hist(o):home(o);A.querySelectorAll(".f").forEach(function(f){var a=f.querySelector("[aria-pressed=true]");if(a&&a.offsetLeft+a.offsetWidth>f.clientWidth)f.scrollLeft=a.offsetLeft-16});bind();var s=o.s&&SI[o.s],e=o.e&&E[o.e];document.title=s?s.t+(s.w?"「"+s.w+"」":"")+" "+s.ev.n+"｜MarchinZ":e?e.n+"｜MarchinZ":o.tab==="h"?"開催の記録｜MarchinZ":o.db?"マーチングデータベース｜MarchinZ":T0}
+var last="";/* POV は演技のページでだけ足せる。一覧と大会には入れない */
+function draw(){var o=read();if(PVN&&!o.s){PVN=false;S.forEach(ap)}var n=o.e||o.s;A.innerHTML=o.s?show(o):o.e?event(o):o.tab==="h"?hist(o):home(o);A.querySelectorAll(".f").forEach(function(f){var a=f.querySelector("[aria-pressed=true]");if(a&&a.offsetLeft+a.offsetWidth>f.clientWidth)f.scrollLeft=a.offsetLeft-16});bind();var s=o.s&&SI[o.s],e=o.e&&E[o.e];document.title=s?s.t+(s.w?"「"+s.w+"」":"")+" "+s.ev.n+"｜MarchinZ":e?e.n+"｜MarchinZ":o.tab==="h"?"開催の記録｜MarchinZ":o.db?"マーチングデータベース｜MarchinZ":T0}
 var sc={},cur=location.hash;
 function relist(){var o=read(),y=scrollY;document.getElementById("l").innerHTML=o.tab==="h"?hl(o):list(o);scrollTo(0,y)}
 function bind(){var i=document.getElementById("q"),x=document.getElementById("x"),tm;if(!i)return;
@@ -461,8 +468,8 @@ A.addEventListener("click",function(e){var fb=e.target.closest("#fb");if(fb){fb.
  if(e.target.closest("[data-sh]"))return share();
  var pv=e.target.closest("a[data-p]");if(pv&&!(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)){e.preventDefault();inline(pv);return}
  if(e.target.closest("[data-b]")){if(history.state&&history.state.mzIn)history.back();else location.hash=""}
- var gb=e.target.closest("[data-g]");if(gb){TG=gb.dataset.g;tAll=false;relist();A.querySelector('[data-g="'+TG+'"]').focus({preventScroll:true});return}
- if(e.target.id==="ta"){tAll=true;relist();return}
+ var yo=e.target.closest("[data-yo]");if(yo){var k0=yo.dataset.yo;tAll[k0]=1;relist();window.MZYOMI.jump(A,k0);return}
+ var yj=e.target.closest("[data-yj]");if(yj){var k1=yj.dataset.yj,k2=k1.slice(0,-1);if(GR.some(function(g){return g[0]===k2})&&!tAll[k2]){tAll[k2]=1;relist()}window.MZYOMI.jump(A,k1);return}
  if(e.target.id==="mr"){lim+=60;var o=read(),y=scrollY;document.getElementById("l").innerHTML=o.tab==="h"?hl(o):list(o);scrollTo(0,y)}
  if(e.target.closest('a[href^="#"]')){inn++;pop=false;sc[cur]=scrollY}});
 addEventListener("popstate",function(){pop=true;if(DG&&DG.open)DG.close()});
