@@ -13202,7 +13202,11 @@ async function countSamples(ns, file, fromSec) {
     } finally { f.remove(); }
     /* 長野オープン: 7件が大会に入り、団体から演技の得点へ行ける。大会の下にお願い */
     f = await open("index.html?ev=" + encodeURIComponent("2026 スリークロス 長野OPEN") + "#top", d => d.querySelectorAll("#swW a[data-yt]").length === 7);
-    try { ask(f.contentDocument.querySelector("#swK .mz-ask")); if (f.contentDocument.querySelector("#swD").textContent.trim() !== "マーチングデータベース") throw new Error("データベースへの案内の文字が違う"); f.contentDocument.querySelector("#swS [data-back]").click(); if (f.contentDocument.querySelector("#swK").textContent) throw new Error("一覧に戻ってもお願いが残る"); } finally { f.remove(); }
+    try { ask(f.contentDocument.querySelector("#swK .mz-ask")); if (f.contentDocument.querySelector("#swD").textContent.trim() !== "マーチングデータベース") throw new Error("データベースへの案内の文字が違う"); f.contentDocument.querySelector("#swS [data-back]").click(); if (f.contentDocument.querySelector("#swK").textContent) throw new Error("一覧に戻ってもお願いが残る");
+      const g = (m) => f.contentDocument.querySelector(`#swF [data-m="${m}"]`).click(), w = f.contentWindow, D = f.contentDocument.querySelector("#swD");
+      g("pov"); if (w.getComputedStyle(D).display !== "none") throw new Error("POVにデータベースへの案内が残る");
+      g("all"); if (w.getComputedStyle(D).display === "none") throw new Error("POVから戻るとデータベースへの案内が消えたまま");
+      if (f.contentDocument.querySelector("#swM").textContent) throw new Error("「すべて」の下に説明文が残る"); } finally { f.remove(); }
     f = await open("shows/index.html#e=mix3-2026-03", d => d.querySelectorAll("#app .r").length === 4);
     try { ask(f.contentDocument.querySelector("#app .ask")); if (f.contentDocument.querySelectorAll("#app .r .nv").length) throw new Error("長野オープンに動画の無い演技が残る"); } finally { f.remove(); }
   });
@@ -13232,6 +13236,33 @@ async function countSamples(ns, file, fromSec) {
     const page = await (await fetch("../../shows/index.html", { cache: "no-store" })).text();
     if (!page.includes('u="https://marchinz.netlify.app/shows/?"')) throw new Error("/shows/ の共有リンクが # の形のまま(カードが出ない)");
     if (!/history\.replaceState\([^)]*location\.search\.slice\(1\)\)/.test(page)) throw new Error("?s= で開いた時に、ページが出ない");
+  });
+  await test("実配信ファイル: ショウ動画一覧のヘッダーとフッターが本体と同じ(v2.59.0)", async () => {
+    const parse = async (u) => new DOMParser().parseFromString(await (await fetch(u, { cache: "no-store" })).text(), "text/html");
+    const home = await parse("../../index.html"), page = await parse("../../shows/index.html");
+    const links = (d, sel) => [...d.querySelectorAll(sel)].filter((a) => !a.dataset.adminOnly && a.getAttribute("href") !== "#videos").map((a) => a.getAttribute("href").replace(/^\/#/, "#") + " " + a.textContent.trim()).join("|");
+    for (const sel of [".site-nav a", ".mz-footer-grid a", ".mz-tabbar a", ".site-mobile-drawer-nav a"]) {
+      if (!links(page, sel)) throw new Error(sel + " が無い");
+      if (links(page, sel) !== links(home, sel)) throw new Error(sel + " が本体と違う。scripts/build_chrome.py で作り直す");
+    }
+    const ver = home.documentElement.dataset.mzVersion;
+    if (!page.getElementById("mz-footer-version").textContent.includes(ver)) throw new Error("フッターの版番が本体(" + ver + ")と違う。scripts/build_chrome.py で作り直す");
+    if (page.querySelector('a[href="/#videos"]')) throw new Error("本体で隠している大会動画への入口が出ている");
+    const css = await (await fetch("../../shows/chrome.css", { cache: "no-store" })).text();
+    for (const c of [".site-brand", ".site-nav", ".site-db-entry", ".site-footer", ".mz-tabbar"]) if (!css.includes(c)) throw new Error("chrome.css に " + c + " の見た目が無い");
+    const f = document.createElement("iframe");
+    f.style.cssText = "position:fixed;left:-9999px;width:375px;height:700px";
+    document.body.appendChild(f);
+    try {
+      await new Promise((r) => { f.onload = r; f.src = "../../shows/"; });
+      const d = f.contentDocument, t = d.getElementById("site-mobile-nav-toggle"), dr = d.getElementById("site-mobile-drawer");
+      if (d.documentElement.scrollWidth > 375) throw new Error("横にはみ出す");
+      t.click();
+      if (dr.hidden || t.getAttribute("aria-expanded") !== "true") throw new Error("メニューが開かない");
+      d.querySelector(".site-mobile-drawer-close").click();
+      await new Promise((r) => setTimeout(r, 600));
+      if (!dr.hidden) throw new Error("メニューが閉じない");
+    } finally { f.remove(); }
   });
   await test("★実画面操作: 大会・団体にPOVを入れない・「POVを含む」を押すと入る / 同じ名前の国内とDCIの団体を混ぜない / 大洗は全年度が並ぶ(2027-01-01 本人の指示)", async () => {
     const nap = ms => new Promise(r => setTimeout(r, ms)), js = async n => (await fetch("../../" + n, { cache: "no-store" })).json();
