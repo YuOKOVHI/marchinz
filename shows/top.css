@@ -4,7 +4,7 @@
 .sw-in{max-width:1200px;margin:0 auto;padding:0 16px}
 .sw-h{display:flex;align-items:baseline;gap:10px;margin:0 0 14px}
 .sw-c i{font-size:12px;opacity:.85}
-.sw-now{flex:none;align-self:center;font-size:15px;color:#fff;padding:0 6px;white-space:nowrap}.sw-c.is-b i{font-size:11px}
+a.sw-now{display:inline-flex;align-items:center;min-height:44px;text-decoration:none;font-weight:700}.sw-now{flex:none;align-self:center;font-size:15px;color:#fff;padding:0 6px;white-space:nowrap}.sw-c.is-b i{font-size:11px}
 .sw-h h2{font-size:22px;line-height:1.2;font-weight:800;margin:0;color:#fff;letter-spacing:.01em}
 .sw-h p{margin:0;font-size:13px;color:var(--mut);white-space:nowrap}.sw-h p b{color:var(--am);font-size:20px;font-weight:800;font-variant-numeric:tabular-nums}
 .sw-q{display:flex;align-items:center;height:52px;background:#fff;border-radius:14px;padding:0 6px 0 16px;gap:10px;color:#0f2138}

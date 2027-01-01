@@ -12899,7 +12899,7 @@ async function countSamples(ns, file, fromSec) {
       f.style.cssText = "position:fixed;left:-9999px;top:0;width:390px;height:844px;border:0";
       f.src = "../../index.html" + q;
       document.body.appendChild(f);
-      for (let i = 0; i < 200 && !f.contentDocument?.querySelector("#mz-show-wall a[href*='youtube'],#mz-show-wall a[href*='o=']"); i++) await new Promise(r => setTimeout(r, 50));
+      for (let i = 0; i < 200 && !f.contentDocument?.querySelector("#swW a[data-yt]"); i++) await new Promise(r => setTimeout(r, 50));
       await new Promise(r => setTimeout(r, 400));
       return f;
     };
@@ -12927,7 +12927,7 @@ async function countSamples(ns, file, fromSec) {
       if (n !== want) throw new Error(`団体ページの本数がデータと違う: ${n} / ${want}`);
       d.querySelector('#mz-team [data-act="back"]').click();
       await new Promise(r => setTimeout(r, 400));
-      if (shown(f, "mz-team") || shown(f, "page-videos") || !shown(f, "mz-show-wall")) throw new Error("「ショウ動画へ」でトップに戻らない");
+      if (shown(f, "mz-team") || shown(f, "page-videos") || !shown(f, "mz-show-wall")) throw new Error("直接開いた団体ページの「戻る」でトップに戻らない");
     } finally { f.remove(); }
     f = await open("#videos");
     try {
@@ -12994,7 +12994,9 @@ async function countSamples(ns, file, fromSec) {
       d.querySelector("#swMore").click();
       if (n0 !== 40 || cnt() !== all || d.querySelector("#swW .sw-t")) throw new Error(`団体が一覧にならない: ${n0} → ${cnt()} / ${all}`);
       const t0 = d.querySelector("#swW .sw-n"), nm = t0.querySelector("b").textContent; t0.click();
-      if (d.querySelector("#swS .sw-now")?.textContent !== nm || !d.querySelector("#swW .sw-t")) throw new Error("一覧の団体を押しても動画が並ばない");
+      const now = d.querySelector("#swS a.sw-now");
+      if (now?.textContent !== nm + "\u00a0›" || !d.querySelector("#swW .sw-t")) throw new Error("一覧の団体を押しても動画が並ばない");
+      if (!/^\/\?o=[^&#]+#videos$/.test(now.getAttribute("href"))) throw new Error("選んだ団体の名前が、団体ページへのリンクになっていない: " + now.getAttribute("href"));
       // PC: 横の端が検索欄とそろい、途中で切れるカードが無く、大きい枠が4つ見える
       f.style.width = "1280px"; d.querySelector('#swF [data-m="all"]').click();
       await new Promise(r => setTimeout(r, 500));
@@ -13100,6 +13102,86 @@ async function countSamples(ns, file, fromSec) {
       const rs = [...d.querySelectorAll(".f .c")].map(x => x.firstChild.textContent.trim());
       if (rs.join() !== ["決勝", "部門決勝", "準決勝", "準々決勝", "アソシエイト決勝", "予選"].filter(r => rs.includes(r)).join() || rs.length < 2) throw new Error("ラウンドの並びが違う: " + rs);
       go("#db=1&q=" + encodeURIComponent("1972 Argonne Rebels")); await wait(() => [...d.querySelectorAll(".r b")].some(x => /Argonne Rebels/.test(x.textContent)), "いちばん古い年まで探せない");
+    } finally { f.remove(); }
+  });
+  await test("★実画面操作: 戻る・無いID・秒のずれ・再読み込みしても残る大会・再生できない動画の案内(v2.55.2 レビューの指摘)", async () => {
+    const nap = ms => new Promise(r => setTimeout(r, ms));
+    const open = async (q, ok) => {
+      const f = document.createElement("iframe");
+      f.style.cssText = "position:fixed;left:-9999px;top:0;width:390px;height:844px;border:0";
+      f.src = "../../" + q; document.body.appendChild(f);
+      for (let i = 0; i < 240 && !(f.contentDocument && ok(f.contentDocument, f.contentWindow)); i++) await nap(50);
+      if (!(f.contentDocument && ok(f.contentDocument, f.contentWindow))) { f.remove(); throw new Error("開かない: " + q); }
+      await nap(300);
+      return f;
+    };
+    const until = async (ok, msg) => { for (let i = 0; i < 100 && !ok(); i++) await nap(50); if (!ok()) throw new Error(msg); };
+    const page = d => d.querySelector("#mz-team:not([hidden]) #mz-team-h");
+    const mOf = w => new URLSearchParams(w.location.search).get("m");
+    let name, vid, c, wide;
+    let f = await open("index.html#top", (d, w) => d.querySelector("#swW a[data-yt]") && w.MZShow && w.MZShow.evs);
+    try {
+      const w = f.contentWindow, MZ = w.MZShow.build();
+      name = Object.keys(w.MZShow.evs())[0];
+      for (const k of Object.keys(MZ.events)) { const ch = MZ.events[k].ch.slice().sort((a, b) => a.t - b.t); if (ch.length > 2 && ch[1].t > 0 && ch[2].t > ch[1].t + 10) { vid = k; c = ch[1]; break; } }
+      if (!name || !vid) throw new Error("試験に使う大会・配信が無い");
+      wide = Object.keys(MZ.events).find(k => MZ.events[k].ch.length > 1 && / {2}/.test(MZ.events[k].title.split(/[｜|]|\/後援/)[0].trim()));
+    } finally { f.remove(); }
+    /* 題名に空白が2つ続く配信: ブラウザは題名の空白を1つにまとめる。まとめる前の文字と比べ続けると、題名の書き換えが止まらずタブが固まる(固まると、この試験も先へ進まない) */
+    if (wide) {
+      f = await open("index.html?m=" + wide + "#videos", d => page(d));
+      try { await nap(300); const t = f.contentDocument.title; if (/ {2}/.test(t) || !/｜MarchinZ$/.test(t) || t === "MarchinZ") throw new Error("空白が続く題名の動画ページで、題名が正しく付かない: " + t); } finally { f.remove(); }
+    }
+    /* 共有された大会のURLは、開いたあとも URL に残る(再読み込みで外れない) */
+    f = await open("index.html?ev=" + encodeURIComponent(name) + "#top", d => d.querySelector("#swS .sw-now"));
+    try {
+      await nap(500);
+      if (new URLSearchParams(f.contentWindow.location.search).get("ev") !== name) throw new Error("開いたあと、URL から ?ev= が消える: " + f.contentWindow.location.search);
+      if (f.contentDocument.querySelector("#swS .sw-now").textContent !== name) throw new Error("?ev= の大会が選ばれていない");
+    } finally { f.remove(); }
+    /* 無い団体ID・プロトタイプの名前でも落ちず、「見つかりませんでした」を出す */
+    for (const o of ["constructor", "zzzzzzzz"]) {
+      f = await open("index.html?o=" + o + "#videos", d => page(d));
+      try { if (!/見つかりませんでした/.test(page(f.contentDocument).textContent)) throw new Error("無い団体(" + o + ")で案内が出ない: " + page(f.contentDocument).textContent); } finally { f.remove(); }
+    }
+    /* 秒が合わないURLは、その秒を含む演技を開く(先頭の別団体を黙って出さない) */
+    f = await open("index.html?m=" + vid + "." + (c.t + 3) + "#videos", d => page(d) && d.querySelector("#mz-team .al-r.on a"));
+    try {
+      const w = f.contentWindow, d = f.contentDocument, first = vid + "." + c.t;
+      if (mOf(w) !== first) throw new Error("秒のずれたURLが、その秒を含む演技に直らない: " + mOf(w) + " / " + first);
+      if (!d.querySelector("#mz-team .al-r.on a").getAttribute("href").includes("m=" + first)) throw new Error("表示中の行が、その秒を含む演技でない");
+      /* 直接開いた動画のページ: 1つ進んで「戻る」= 元の動画、もう一度「戻る」= トップ(サイトの外へ出ない) */
+      d.querySelector("#mz-team .al-r:not(.on) a[data-v]").click();
+      await until(() => mOf(w) && mOf(w) !== first, "別の動画へ移らない");
+      if (!(w.history.state && w.history.state.mzIn)) throw new Error("サイトの中で進んだ印が履歴に付いていない");
+      /* 再生できない動画の知らせ: YouTube 以外からの偽の知らせは無視し、本物なら案内を出す */
+      /* 本物の再生に左右されないよう、知らせは同じ瞬間に続けて送って確かめる(本物の知らせが先に届いていたら、案内が出ていることだけ見る) */
+      const pl = d.querySelector("#mz-team .al-p iframe"), had = !!d.querySelector("#mz-team .al-x");
+      if (!pl && !had) throw new Error("行を押しても再生枠が出ない");
+      if (pl && !had) {
+        const tell = origin => w.dispatchEvent(new w.MessageEvent("message", { data: JSON.stringify({ event: "onError", info: 150 }), origin, source: pl.contentWindow }));
+        tell("https://evil.example");
+        if (d.querySelector("#mz-team .al-x")) throw new Error("YouTube 以外からの知らせで画面が変わった");
+        tell("https://www.youtube.com");
+      }
+      if (!/YouTubeで観る/.test(d.querySelector("#mz-team .al-x")?.textContent || "")) throw new Error("再生できない動画で「YouTubeで観る」の案内が出ない");
+      d.querySelector("#mz-team .bk").click();
+      await until(() => mOf(w) === first, "「戻る」で元の動画に戻らない: " + mOf(w));
+      d.querySelector("#mz-team .bk").click();
+      await until(() => w.location.hash === "#top" && !mOf(w), "直接開いた動画のページの「戻る」でトップへ行かない: " + w.location.href);
+    } finally { f.remove(); }
+    /* /shows/: 題名は開いているページの名前。「戻る」は1つ前へ、直接開いたページからは一覧へ */
+    f = await open("shows/index.html#e=ajcs-2022-01", d => d.querySelector("#app a.r") && d.querySelector("#app .eh h1"));
+    try {
+      const w = f.contentWindow, d = f.contentDocument, en = d.querySelector("#app .eh h1").textContent;
+      if (!d.title.includes(en)) throw new Error("大会ページの題名に大会名が無い: " + d.title);
+      d.querySelector("#app a.r").click();
+      await until(() => /^#s=/.test(w.location.hash) && d.querySelector("#app .d2 h1"), "演技のページが開かない");
+      if (d.title.includes("ショウ動画一覧") || !d.title.includes(en)) throw new Error("演技ページの題名が変わらない: " + d.title);
+      d.querySelector("#app [data-b]").click();
+      await until(() => /^#e=ajcs-2022-01/.test(w.location.hash), "「戻る」で大会に戻らない: " + w.location.hash);
+      d.querySelector("#app [data-b]").click(); await nap(500);
+      if (!/\/shows\/index\.html$/.test(w.location.pathname) || w.location.hash.length > 1) throw new Error("直接開いた大会の「戻る」で一覧へ行かない: " + w.location.href);
     } finally { f.remove(); }
   });
   await test("実配信ファイル: ショウデータベースに二次情報のURLと未確認の内輪の言葉が混ざらない", async () => {

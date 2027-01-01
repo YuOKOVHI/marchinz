@@ -94,7 +94,7 @@ function render(){
  $("swF").innerHTML=btn('data-m="all"',"すべて",null,m==="all")+btn('data-m="event"',"大会",null,m==="event")+btn('data-m="team"',"団体",null,m==="team")+btn('data-m="pov"',"POV",null,m==="pov")+
   (In?"":opts("swY","年",Object.keys(ys.reduce(function(a,v){a[v.y]=1;return a},{})).sort().reverse(),st.y,NR.matches?"すべての年":""));
  var h="";
- if(In)h='<button type="button" class="sw-c is-b" data-back="1"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i><span>'+(m==="event"?"大会の一覧へ":m==="team"?"団体の一覧へ":"戻る")+'</span></button><strong class="sw-now">'+esc(st.e||MZ.teams[st.o].name)+"</strong>"+'<button type="button" class="sw-c is-sh" data-sh="1"><i class="fa-solid fa-arrow-up-from-bracket" aria-hidden="true"></i>共有</button>';
+ if(In)h='<button type="button" class="sw-c is-b" data-back="1"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i><span>'+(m==="event"?"大会の一覧へ":m==="team"?"団体の一覧へ":"戻る")+'</span></button>'+(st.e?'<strong class="sw-now">'+esc(st.e)+"</strong>":'<a class="sw-now" href="/?o='+encodeURIComponent(st.o)+'#videos">'+esc(MZ.teams[st.o].name)+"&nbsp;›</a>")+'<button type="button" class="sw-c is-sh" data-sh="1"><i class="fa-solid fa-arrow-up-from-bracket" aria-hidden="true"></i>共有</button>';
  else if(NR.matches&&m==="event")h=opts("swC","大会の種類",G.filter(function(g){return evs.some(function(e){return e.g===g[0]})}),st.c,"すべての大会");
  else if(m==="event")h=G.filter(function(g){return evs.some(function(e){return e.g===g[0]})}).map(function(g){return btn('data-c="'+g[0]+'"',g[1],evs.filter(function(e){return e.g===g[0]}).length,st.c===g[0])}).join("");
  else if(m==="pov")h=opts("swP","楽器",window.MZShow.PARTS,st.part);
@@ -129,18 +129,19 @@ document.querySelector(".sw").addEventListener("change",function(e){if(e.target.
 W.addEventListener("scroll",function(){arrows();if(!NR.matches&&!W.classList.contains("ls")&&shown<list.length&&W.scrollLeft+W.clientWidth*2>W.scrollWidth)more(60)},{passive:true});
 W.addEventListener("click",function(e){var a=e.target.closest("a[data-yt]");if(a&&!window.MZShow.plain(e)){at=[scrollY,W.scrollLeft];window.MZShow.open(e,a.getAttribute("href"),1)}});
 $("swA").addEventListener("click",window.MZShow.go);
+$("swS").addEventListener("click",function(e){var a=e.target.closest("a.sw-now");if(a)window.MZShow.open(e,a.getAttribute("href"))});
 /* トップのページが出ている時だけ見せる */
-var sec=$("mz-show-wall"),top=$("page-mll");var at=null,popped=false;function vis(){var was=sec.hidden;sec.hidden=top.hidden;if(was&&!sec.hidden&&popped&&at){var k=at;setTimeout(function(){W.scrollLeft=k[1];window.scrollTo(0,k[0])},60)}}
+var sec=$("mz-show-wall"),top=$("page-mll");var at=null,popped=false;function vis(){var was=sec.hidden;sec.hidden=top.hidden;if(was&&!sec.hidden){if(popped&&at){var k=at;setTimeout(function(){W.scrollLeft=k[1];window.scrollTo(0,k[0])},60)}at=null}}
 /* 動画のページから「戻る」で帰ってきたら、見ていた位置に戻す */
 window.addEventListener("popstate",function(e){popped=e.isTrusted});
 /* 動画のページから使う: 大会ごとの動画と、その大会を選んだトップ */
 window.MZShow.evs=function(){if(!evs||MZ!==window.MZShow.build())prep();return EV};
-window.MZShow.openEv=function(n){window.MZShow.evs();if(EV[n]){st=Z("event");st.e=n;$("swQ").value="";render()}}
+window.MZShow.openEv=function(n){window.MZShow.evs();if(Object.prototype.hasOwnProperty.call(EV,n)){st=Z("event");st.e=n;$("swQ").value="";render()}}
 new MutationObserver(vis).observe(top,{attributes:true,attributeFilter:["hidden"]});
 /* ほかのページから「?w=pov」「?w=o」で来た時は、その分類を開く */
 var w1=new URLSearchParams(location.search),w0=w1.get("w"),ev0=w1.get("ev");if(w0==="pov")st=Z("pov");else if(w0==="o"){st=Z("event");st.c="o"}
 /* 共有された大会のURL(?ev=大会名#top)。無い名前なら普通のトップ */
-function start(){prep();if(ev0&&EV[ev0]){st=Z("event");st.e=ev0}render()}
+function start(){prep();if(ev0&&Object.prototype.hasOwnProperty.call(EV,ev0)){st=Z("event");st.e=ev0}render()}
 NR.addEventListener("change",function(){if(evs)render()});
 document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest("a[data-mz-wall]");if(!a)return;e.preventDefault();if(!top.hidden){window.scrollTo({top:0,behavior:"smooth"})}else location.hash="#top"});
 if(window.MZShow.ready())start();else document.addEventListener("mz:data-refreshed",start,{once:true});

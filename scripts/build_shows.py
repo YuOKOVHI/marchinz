@@ -192,4 +192,7 @@ bad=re.compile('marching.?library|marching-navi|maido-march|wikipedia|判断待�
 assert sum(len(v) for v in YF.values())==len(out)
 assert len(out)==len(d['shows']) and len(EV)==len(d['events'])
 assert len({(s['e'],s['id']) for s in out})==len(out)
+# ページが href に入れるURLは http(s) だけ(javascript: などを入れない)
+assert all(re.match(r'https?://[^\s"<>]+$',u) for s in out for u in s['u']),'演技の出典URL'
+assert all(re.match(r'https?://[^\s"<>]+$',u) for u in OU.values() if u),'大会元URL'
 print('出典の名前つき',C.Counter(k for s in out for k in s['f']));print('演技',len(out),'大会',len(EV),'開催の記録',len(hh),'絵あり',sum(bool(s['h']) for s in out),'団体ページへ',sum(bool(s['o']) for s in out),'追加の動画',len(X['rows']))

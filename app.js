@@ -1537,10 +1537,12 @@
 
   function syncUrlState() {
     const p = buildShareSearchParams();
-    const qs = searchParamsToCompactQuery(p);
     const hash = window.location.hash || "#top";
+    /* トップの「?ev=大会名」「?w=分類」は shows/top.js の持ち物。消すと、再読み込みや共有で大会が外れる */
+    if (hash === "#top") { const cur = new URLSearchParams(window.location.search); ["ev", "w"].forEach((k) => { if (cur.has(k)) p.set(k, cur.get(k)); }); }
+    const qs = searchParamsToCompactQuery(p);
     const newUrl = `${window.location.pathname}${qs ? `?${qs}` : ""}${hash}`;
-    history.replaceState(null, "", newUrl);
+    history.replaceState(history.state, "", newUrl);
   }
 
   function buildShareUrl() {
