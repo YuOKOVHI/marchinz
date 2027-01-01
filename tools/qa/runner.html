@@ -13018,6 +13018,14 @@ async function countSamples(ns, file, fromSec) {
       if (files() !== 1) throw new Error("1つの大会を開くのに年度ファイルを " + files() + " 個読んだ");
       const s = await (await fetch("../../shows/y/1985.json")).json(), m = s.find(x => x.f.s === "dci-archive");
       go("#s=" + m.e + "-" + m.id); await wait(() => /得点の出典: dci-archive/.test(d.querySelector("#app").textContent), "得点の出典の名前が無い");
+      // 共有: 演技と大会のページに出て、開いているページのURLを渡す
+      for (const h of ["#s=" + m.e + "-" + m.id, "#e=" + m.e]) {
+        go(h); await new Promise(r => setTimeout(r, 200)); const b = await wait(() => d.querySelector("[data-sh]"), "共有ボタンが無い");
+        if (b.getBoundingClientRect().height < 44) throw new Error("共有ボタンが44px未満");
+        let sent = ""; Object.defineProperty(w.navigator, "share", { configurable: true, value: x => { sent = x.url; return Promise.resolve(); } });
+        b.click(); sent = sent || d.querySelector("dialog.dl[open] p")?.textContent || ""; d.querySelector("dialog.dl[open]")?.close();
+        if (sent !== "https://marchinz.netlify.app/shows/" + h) throw new Error("共有するURLが違う: " + sent);
+      }
       go("#e=jmba-1969-01"); await wait(() => /開催日は未確認/.test(d.querySelector("#app").textContent), "開催日が空の大会に「未確認」が無い");
       go("#e=dci-1999-02"); await wait(() => d.querySelector(".r"), "DCI 1999が開かない");
       const rs = [...d.querySelectorAll(".f .c")].map(x => x.firstChild.textContent.trim());
