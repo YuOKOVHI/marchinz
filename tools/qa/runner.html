@@ -13097,7 +13097,7 @@ async function countSamples(ns, file, fromSec) {
         if (b.getBoundingClientRect().height < 44) throw new Error("共有ボタンが44px未満");
         let sent = ""; Object.defineProperty(w.navigator, "share", { configurable: true, value: x => { sent = x.url; return Promise.resolve(); } });
         b.click(); sent = sent || d.querySelector("dialog.dl[open] p")?.textContent || ""; d.querySelector("dialog.dl[open]")?.close();
-        if (sent !== "https://marchinz.netlify.app/shows/" + h) throw new Error("共有するURLが違う: " + sent);
+        if (sent !== "https://marchinz.netlify.app/shows/?" + h.slice(1)) throw new Error("共有するURLが違う: " + sent);
       }
       go("#e=jmba-1969-01"); await wait(() => /開催日は未確認/.test(d.querySelector("#app").textContent), "開催日が空の大会に「未確認」が無い");
       go("#e=dci-1999-02"); await wait(() => d.querySelector(".r"), "DCI 1999が開かない");
@@ -13205,6 +13205,33 @@ async function countSamples(ns, file, fromSec) {
     try { ask(f.contentDocument.querySelector("#swK .mz-ask")); if (f.contentDocument.querySelector("#swD").textContent.trim() !== "マーチングデータベース") throw new Error("データベースへの案内の文字が違う"); f.contentDocument.querySelector("#swS [data-back]").click(); if (f.contentDocument.querySelector("#swK").textContent) throw new Error("一覧に戻ってもお願いが残る"); } finally { f.remove(); }
     f = await open("shows/index.html#e=mix3-2026-03", d => d.querySelectorAll("#app .r").length === 4);
     try { ask(f.contentDocument.querySelector("#app .ask")); if (f.contentDocument.querySelectorAll("#app .r .nv").length) throw new Error("長野オープンに動画の無い演技が残る"); } finally { f.remove(); }
+  });
+  await test("実配信ファイル: 共有リンクのカードが、リンク先ごとのタイトルと絵になる(v2.59.0)", async () => {
+    const m = await import("../../netlify/edge-functions/card.js");
+    const card = async (u) => {
+      const url = new URL(u, location.origin), page = url.pathname.startsWith("/shows") ? "../../shows/index.html" : "../../index.html";
+      const res = await m.default(new Request(url), { next: async () => fetch(page, { cache: "no-store" }) });
+      if (!res) return null;
+      const d = new DOMParser().parseFromString(await res.text(), "text/html");
+      const g = (n) => (d.querySelector(`meta[property="${n}"]`) || {}).content || "";
+      return { t: g("og:title"), d: g("og:description"), i: g("og:image"), u: g("og:url").slice(url.origin.length) };
+    };
+    const want = async (u, title, vid, back) => {
+      const c = await card(u);
+      if (!c) throw new Error(u + " のカードが無い");
+      if (c.t !== title + "｜MarchinZ") throw new Error(u + " のタイトルが違う: " + c.t);
+      if (!c.i.includes("ytimg.com/vi/" + vid)) throw new Error(u + " の絵が違う: " + c.i);
+      if (!c.u.endsWith(back)) throw new Error(u + " の戻り先が違う: " + c.u);
+    };
+    await want("/?m=68woRgK2gNo.4649", "上久保ダンスバトンクラブ", "68woRgK2gNo", "#videos");
+    await want("/?o=o1vxoro1", "SARUKA BRASS TEAM", "68woRgK2gNo", "#videos");
+    await want("/?ev=" + encodeURIComponent("2026 スリークロス Div.1 FINAL"), "2026 スリークロス Div.1 FINAL", "", "#top");
+    await want("/shows/?s=mix3-2025-07-5efc18cc", "全日本打楽器同好会 2025 スリークロス 山形OPEN", "492JImpOJTc", "mix3-2025-07-5efc18cc");
+    await want("/shows/?e=mix3-2026-02", "2026 スリークロス 青森OPEN", "68woRgK2gNo", "mix3-2026-02");
+    for (const u of ["/", "/shows/", "/?m=zzzzzzzzzzz", "/shows/?e=nothing"]) if (await card(u)) throw new Error(u + " は元のページのままにする");
+    const page = await (await fetch("../../shows/index.html", { cache: "no-store" })).text();
+    if (!page.includes('u="https://marchinz.netlify.app/shows/?"')) throw new Error("/shows/ の共有リンクが # の形のまま(カードが出ない)");
+    if (!/history\.replaceState\([^)]*location\.search\.slice\(1\)\)/.test(page)) throw new Error("?s= で開いた時に、ページが出ない");
   });
   await test("★実画面操作: 大会・団体にPOVを入れない・「POVを含む」を押すと入る / 同じ名前の国内とDCIの団体を混ぜない / 大洗は全年度が並ぶ(2027-01-01 本人の指示)", async () => {
     const nap = ms => new Promise(r => setTimeout(r, ms)), js = async n => (await fetch("../../" + n, { cache: "no-store" })).json();

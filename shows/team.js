@@ -84,6 +84,8 @@
     var r = v.r, t = v.whole || label(r), w = v.whole ? "" : theme(r), ev = r.ev || "";
     return { name: t + (w ? "「" + w + "」" : ""), text: [t + (w ? "「" + w + "」" : ""), v.whole ? "" : ev].filter(Boolean).join(" ") + "｜MarchinZ", url: "https://marchinz.netlify.app" + S.vurl(v.m) };
   }
+  /* 共有リンクのカード(scripts/build_cards.py)が、共有ボタンと同じ言葉を使う */
+  S.cardOf = function (m) { var v = find(m); return v.none ? null : { name: shareOf(v).name, ev: v.whole ? "" : v.r.ev || "", date: v.r.date, vid: v.r.vid }; };
   function cur() { return A.lists.filter(function (x) { return x.k === A.l; })[0] || A.lists[0]; }
   function info() {
     var r = A.r, w = A.whole ? "" : theme(r), p = r.c === "p" ? S.pov(r) : null, ev = A.lists.filter(function (x) { return x.k === "e" && !x.no; })[0], t = A.lists.filter(function (x) { return x.k === "o"; })[0], sid = !A.whole && EV.s[r.vid + (r.t ? "@" + r.t : "")];
