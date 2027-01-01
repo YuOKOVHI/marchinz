@@ -13225,7 +13225,7 @@ async function countSamples(ns, file, fromSec) {
     f = await open("shows/index.html#e=mix3-2026-03", d => d.querySelectorAll("#app .r").length === 4);
     try { ask(f.contentDocument.querySelector("#app .ask")); if (f.contentDocument.querySelectorAll("#app .r .nv").length) throw new Error("長野オープンに動画の無い演技が残る"); } finally { f.remove(); }
   });
-  await test("実配信ファイル: 共有リンクのカードが、リンク先ごとのタイトルと絵になる(v2.59.0)", async () => {
+  await test("実配信ファイル: 共有リンクのカードが、リンク先ごとのタイトルと絵になる(v2.59.1)", async () => {
     const m = await import("../../netlify/edge-functions/card.js");
     const card = async (u) => {
       const url = new URL(u, location.origin), page = url.pathname.startsWith("/shows") ? "../../shows/index.html" : "../../index.html";
@@ -13268,7 +13268,7 @@ async function countSamples(ns, file, fromSec) {
     const fr = document.createElement("iframe"); fr.style.cssText = "position:fixed;left:-9999px;width:375px;height:700px"; document.body.appendChild(fr);
     try { fr.src = "../../shows/index.html?s=mix3-2025-07-5efc18cc"; const h1 = () => fr.contentDocument?.querySelector("#app .d2 .tm")?.textContent || ""; for (let i = 0; i < 200 && !h1(); i++) await new Promise((r) => setTimeout(r, 50)); if (!h1().includes("全日本打楽器同好会")) throw new Error("?s= で開いた時に、その演技が出ない"); if (!/T0="ショウ動画一覧/.test(page)) throw new Error("一覧の題名が、カードの題名のままになる"); } finally { fr.remove(); }
   });
-  await test("実配信ファイル: ショウ動画一覧のヘッダーとフッターが本体と同じ(v2.59.0)", async () => {
+  await test("実配信ファイル: ショウ動画一覧のヘッダーとフッターが本体と同じ(v2.59.1)", async () => {
     const parse = async (u) => new DOMParser().parseFromString(await (await fetch(u, { cache: "no-store" })).text(), "text/html");
     const home = await parse("../../index.html"), page = await parse("../../shows/index.html");
     const links = (d, sel) => [...d.querySelectorAll(sel)].filter((a) => !a.dataset.adminOnly && a.getAttribute("href") !== "#videos").map((a) => a.getAttribute("href").replace(/^\/#/, "#") + " " + a.textContent.trim()).sort().join("|");
@@ -13371,6 +13371,12 @@ async function countSamples(ns, file, fromSec) {
         x.scrollIntoView({ block: "center", behavior: "instant" }); await nap(60); const y0 = x.getBoundingClientRect().top; x.click(); await nap(120);
         const bk = d.querySelector("#swS [data-back]"), r = bk.getBoundingClientRect(); if (r.top < 0 || r.top > w.innerHeight || d.activeElement !== bk) throw new Error(tab + ": 開いた中身が画面の外: " + r.top);
         bk.click(); await nap(120); const b = [...d.querySelectorAll("#swW " + sel)].find(x => (x.dataset.o || x.dataset.e) === id); if (Math.abs(b.getBoundingClientRect().top - y0) > 2) throw new Error(`${tab}: 戻っても元の位置でない: ${y0} → ${b.getBoundingClientRect().top}`);
+        /* 画面のボタンで閉じたら履歴も戻っている。開いて端末の「戻る」でも一覧の元の位置へ、「進む」でまた開く */
+        if (w.history.state && w.history.state.mzTop) throw new Error(tab + ": 閉じても履歴が残る(戻るが空振りする)");
+        const at = () => [...d.querySelectorAll("#swW " + sel)].find(x => (x.dataset.o || x.dataset.e) === id), now = () => !!d.querySelector("#swS [data-back]");
+        b.click(); await nap(120); if (!now() || !w.history.state || !w.history.state.mzTop) throw new Error(tab + ": 開いても履歴が積まれない");
+        w.history.back(); await nap(300); if (now() || !at()) throw new Error(tab + ": 端末の「戻る」で一覧に戻らない"); if (Math.abs(at().getBoundingClientRect().top - y0) > 2) throw new Error(`${tab}: 端末の「戻る」で元の位置でない: ${y0} → ${at().getBoundingClientRect().top}`);
+        w.history.forward(); await nap(300); if (!now()) throw new Error(tab + ": 「進む」で開かない"); d.querySelector("#swS [data-back]").click(); await nap(200);
       }
       /* 年で絞ると、本数もその年だけ。開いた件数と同じ */
       d.querySelector('#swF [data-m="team"]').click(); const Yr = d.querySelector("#swY"); Yr.value = "2026"; Yr.dispatchEvent(new w.Event("change", { bubbles: true }));

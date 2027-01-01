@@ -169,7 +169,9 @@
   window.addEventListener("popstate", function (e) { if (!e.isTrusted) return;
     auto = false; nav = true; setTimeout(function () { nav = false; }, 80);
     /* ?以降も変わる「戻る」では、ブラウザは hashchange を出さない。ページの切り替えはそれを待っているので、代わりに出す */
-    var n = hc; setTimeout(function () { if (n === hc) window.dispatchEvent(new HashChangeEvent("hashchange")); }, 0);
+    /* トップの中だけの「戻る」(一覧 ⇔ 開いた団体・大会)はページが変わらないので出さない。出すと画面の先頭へ動いてしまう */
+    var n = hc, tp = document.getElementById("page-mll"); if (tp && !tp.hidden && (!location.hash || location.hash === "#top")) return;
+    setTimeout(function () { if (n === hc) window.dispatchEvent(new HashChangeEvent("hashchange")); }, 0);
   });
   var hc = 0; window.addEventListener("hashchange", function () { hc++; });
 

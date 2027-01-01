@@ -1,7 +1,7 @@
 /* トップのショウ動画エリア。データは core.js(サイトの一覧)と extra.js(正式なDB)から作る */
 (function(){
 "use strict";
-var X=window.__MZ_SHOWS_EXTRA,MZ_EV=X&&X.ev,MZ_SHOW=X&&X.show,MZ=null,EV,evs,vids,home,ts,teams,pov,op={team:{},event:{}},lp=null;
+var X=window.__MZ_SHOWS_EXTRA,MZ_EV=X&&X.ev,MZ_SHOW=X&&X.show,MZ=null,EV,evs,vids,home,ts,teams,pov,op={team:{},event:{}},pk=null,hb=null;
 if(!X||!window.MZShow||!document.getElementById("swW"))return;
 var $=function(i){return document.getElementById(i)},W=$("swW"),list=[],shown=0,
  NR=window.matchMedia("(max-width:899px)"),Z=function(m){return{m:m||"all",f:"",c:"",y:"",part:"",o:"",e:"",ab:true}},st=Z();
@@ -119,6 +119,18 @@ function part(){var x=teams.filter(function(x){return x.t.id===team(st.o).id})[0
  return(a.length>1?'<p class="sw-br">'+a.map(function(b){return b[0]+" "+b[1].toLocaleString()+"本"}).join(" ・ ")+"</p>":"")+(st.y?btn('data-ay="1"',st.y+"年だけ表示中 ・ すべての年を見る"):"")}
 /* 一覧から開いたら、開いた所の頭へ。戻ったら、押した行の位置へ */
 function seat(){if(sec.getBoundingClientRect().top<0)sec.scrollIntoView({block:"start",behavior:"instant"});var b=$("swS").querySelector("[data-back]");if(b)b.focus({preventScroll:true})}
+/* 一覧から団体・大会を開いたら履歴を1つ積み、端末の「戻る」で一覧の元の位置へ。pk=今ひらいている物、hb=画面のボタンで閉じた後の位置 */
+function open1(o,e){pk={o:o,e:e,p:[scrollY,W.scrollLeft]};st.o=o;st.e=e}
+function mine(){return history.state&&history.state.mzTop}
+function hold(p){function f(){W.scrollLeft=p[1];window.scrollTo({top:p[0],behavior:"instant"})}f();setTimeout(f,0)}
+function close1(){var was=st.o||st.e,p=pk&&pk.p;pk=null;st.e=st.o="";render();if(!sec.hidden){if(p)hold(p);else seat()}
+ var b=[].filter.call(sec.querySelectorAll("[data-o],[data-e]"),function(x){return(x.dataset.o||x.dataset.e)===was})[0];if(b&&!sec.hidden)b.focus({preventScroll:true})}
+function again(h){if(h.o?!team(h.o):!EV[h.e])return false;st=Z(h.m);["f","c","y","o","e"].forEach(function(k){st[k]=h[k]||""});pk={o:st.o,e:st.e,p:h.p};$("swQ").value=st.f;return true}
+function back(e){
+ if(!e.isTrusted||!evs)return;var h=mine(),p=hb;hb=null;
+ if(h){if((st.o!==h.o||st.e!==h.e)&&again(h)){render();if(!sec.hidden)seat()}}
+ else if(p)hold(p);
+ else if(pk&&pk.o===st.o&&pk.e===st.e&&(!location.hash||location.hash==="#top"))close1()}
 function render(){
  var m=st.m,In=st.e||st.o;list=find(st);shown=0;W.innerHTML="";W.scrollLeft=0;
  $("swQ").placeholder=PH[m];$("swQ").setAttribute("aria-label",PH[m]);
@@ -143,9 +155,9 @@ function render(){
   W.innerHTML='<div class="sw-0"><span>'+"見つかりませんでした。</span>"+(n?btn('data-k="1"',"すべてから探すと "+n+"件あります"):btn('data-r="1"',"条件を消す"))+"</div>"}
  arrows();
 }
-var tm;$("swQ").addEventListener("input",function(){clearTimeout(tm);tm=setTimeout(function(){st.f=$("swQ").value.trim();st.o=st.e="";render()},120)});
+var tm;$("swQ").addEventListener("input",function(){clearTimeout(tm);tm=setTimeout(function(){st.f=$("swQ").value.trim();st.o=st.e="";if(mine())history.replaceState(null,"");render()},120)});
 document.querySelector(".sw").addEventListener("click",function(ev){
- var b=ev.target.closest("button");if(!b)return;var d=b.dataset,q=$("swQ");
+ var b=ev.target.closest("button");if(!b)return;var d=b.dataset,q=$("swQ"),had=st.o||st.e;
  if(b.id==="swMore"){more(12);return}
  if(d.yo){op[st.m][d.yo]=1;more();window.MZYOMI.jump(W,d.yo);return}
  if(d.yj){var k=d.yj.slice(0,-1);if(st.m==="team"&&TG.some(function(g){return g[1]===k})&&!op.team[k]){op.team[k]=1;more()}window.MZYOMI.jump(W,d.yj);return}
@@ -156,12 +168,13 @@ document.querySelector(".sw").addEventListener("click",function(ev){
  else if(d.k){var f=st.f;st=Z();st.f=f;render()}
  else if(d.c){st.c=st.c===d.c?"":d.c;st.y=st.f=q.value="";render()}
  else if(d.o||d.e){if(d.o?!team(d.o):!EV[d.e]){render();return}
-  if(!st.o&&!st.e)lp=[scrollY,W.scrollLeft];st.o=d.o||"";st.e=d.e||"";if(d.o&&!b.classList.contains("sw-n"))st.y="";render();seat()}
- else if(d.back){var was=st.o||st.e;st.e=st.o="";render();if(lp){W.scrollLeft=lp[1];window.scrollTo({top:lp[0],behavior:"instant"});lp=null}else seat();
-  b=[].filter.call(sec.querySelectorAll("[data-o],[data-e]"),function(x){return(x.dataset.o||x.dataset.e)===was})[0];if(b)b.focus({preventScroll:true})}
+  open1(d.o||"",d.e||"");if(d.o&&!b.classList.contains("sw-n"))st.y="";history.pushState({mzTop:{o:st.o,e:st.e,m:st.m,f:st.f,c:st.c,y:st.y,p:pk.p}},"");render();seat()}
+ else if(d.back)close1();
  else if(d.ay){st.y="";render();seat()}
  else if(d.r){st=Z(st.m);q.value="";render()}
- else if(b.classList.contains("sw-ar"))W.scrollBy({left:(b.classList.contains("l")?-1:1)*(W.clientWidth+8),behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth"})});
+ else if(b.classList.contains("sw-ar"))W.scrollBy({left:(b.classList.contains("l")?-1:1)*(W.clientWidth+8),behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth"});
+ /* 画面のボタンで閉じた時も、積んだ履歴を1つ戻す(戻るの空振りを残さない) */
+ if(had&&!st.o&&!st.e&&mine()){hb=[scrollY,W.scrollLeft];history.back()}});
 document.querySelector(".sw").addEventListener("change",function(e){if(e.target.hasAttribute("data-ab")){st.ab=e.target.checked;render();$("swV").querySelector("[data-ab]").focus({preventScroll:true})}if(e.target.id==="swY"){st.y=e.target.value;render()}if(e.target.id==="swC"){st.c=e.target.value;st.y=st.f=$("swQ").value="";render()}if(e.target.id==="swP"){st.part=e.target.value;render()}});
 W.addEventListener("scroll",function(){arrows();if(!NR.matches&&!W.classList.contains("ls")&&shown<list.length&&W.scrollLeft+W.clientWidth*2>W.scrollWidth)more(60)},{passive:true});
 W.addEventListener("click",function(e){var a=e.target.closest("a[data-yt]");if(a&&!window.MZShow.plain(e)){at=[scrollY,W.scrollLeft];window.MZShow.open(e,a.getAttribute("href"),1)}});
@@ -170,7 +183,7 @@ $("swS").addEventListener("click",function(e){var a=e.target.closest("a.sw-now")
 /* トップのページが出ている時だけ見せる */
 var sec=$("mz-show-wall"),top=$("page-mll");var at=null,popped=false;function vis(){var was=sec.hidden;sec.hidden=top.hidden;if(was&&!sec.hidden){if(popped&&at){var k=at;setTimeout(function(){W.scrollLeft=k[1];window.scrollTo(0,k[0])},60)}at=null}}
 /* 動画のページから「戻る」で帰ってきたら、見ていた位置に戻す */
-window.addEventListener("popstate",function(e){popped=e.isTrusted});
+window.addEventListener("popstate",function(e){popped=e.isTrusted;back(e)});
 /* 動画のページから使う: 大会ごとの動画と、その大会を選んだトップ */
 window.MZShow.evs=function(){if(!evs||MZ!==window.MZShow.build())prep();return EV};
 window.MZShow.openEv=function(n){window.MZShow.evs();if(Object.prototype.hasOwnProperty.call(EV,n)){st=Z("event");st.e=n;$("swQ").value="";render()}}
@@ -178,7 +191,7 @@ new MutationObserver(vis).observe(top,{attributes:true,attributeFilter:["hidden"
 /* ほかのページから「?w=pov」「?w=o」で来た時は、その分類を開く */
 var w1=new URLSearchParams(location.search),w0=w1.get("w"),ev0=w1.get("ev");if(w0==="pov")st=Z("pov");else if(w0==="o"){st=Z("event");st.c="o"}
 /* 共有された大会のURL(?ev=大会名#top)。無い名前なら普通のトップ */
-function start(){prep();if(ev0&&Object.prototype.hasOwnProperty.call(EV,ev0)){st=Z("event");st.e=ev0}render()}
+function start(){prep();if(ev0&&Object.prototype.hasOwnProperty.call(EV,ev0)){st=Z("event");st.e=ev0}if(mine())again(mine());render()}
 NR.addEventListener("change",function(){if(evs)render()});
 /* 大会の1段の枚数は幅で変わる */
 ["(min-width:600px)","(min-width:1200px)"].forEach(function(q){window.matchMedia(q).addEventListener("change",function(){if(evs&&W.classList.contains("es"))render()})});
