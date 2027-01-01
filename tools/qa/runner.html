@@ -12983,6 +12983,8 @@ async function countSamples(ns, file, fromSec) {
       if (!sent?.url || sent.name !== ev) throw new Error("共有する大会が違う: " + JSON.stringify(sent));
       const g = await open(new URL(sent.url).search + "#top");
       try { if (g.contentDocument.querySelector("#swS .sw-now")?.textContent !== ev) throw new Error("共有した大会のURLで、その大会が開かない"); } finally { g.remove(); }
+      // トップは動画のあるものだけ。動画の無い記録はデータベースへ案内する
+      if (d.querySelector("#swW .no,[data-l],[data-a]") || d.querySelector("#swD")?.getAttribute("href") !== "/shows/#db=1") throw new Error("トップに動画の無い記録が残っている、または案内が無い");
       // 「団体」は名前の一覧。ボタンで全部出て、押すとその団体の動画になる
       d.querySelector('#swF [data-m="team"]').click();
       const all = +d.querySelector("#swN").textContent.replace(/,/g, ""), cnt = () => d.querySelectorAll("#swW .sw-n").length, n0 = cnt();
@@ -13013,9 +13015,26 @@ async function countSamples(ns, file, fromSec) {
       if (files() !== 0) throw new Error("開いただけで演技データを読んでいる: " + files());
       if (!/機械でのデータ取得は厳禁/.test(d.querySelector("footer").textContent)) throw new Error("取得厳禁の文が無い");
       const go = h => { w.location.hash = h; };
+      // ショウ動画は動画のある演技だけ。データベースは全部で、動画の無い枠に NO VIDEO と出す
+      const DBj = w.DB, E1 = Object.entries(DBj.e), nv = x => w.getComputedStyle(x, "::before").content;
+      const card = () => [...d.querySelectorAll(".g .k")].map(x => new URLSearchParams(x.getAttribute("href").slice(1)).get("e"));
+      if (card().some(i => !DBj.e[i].m)) throw new Error("ショウ動画に、動画の無い大会が出ている");
+      const mix = E1.find(([, e]) => e.m && e.m < e.k && e.y === "2026" && e.c === "日本マーチングバンド協会")[0];
+      go("#e=" + mix + "&v=1"); await wait(() => d.querySelector(".r"), "大会が開かない");
+      if (d.querySelectorAll(".r .nv").length || d.querySelectorAll(".r").length !== DBj.e[mix].m) throw new Error("ショウ動画の大会に、動画の無い演技が出ている");
+      d.querySelector(".vo a").click(); await wait(() => d.querySelectorAll(".r").length === DBj.e[mix].k, "全演技の結果が出ない");
+      const em = [...d.querySelectorAll(".r .p")].filter(x => !x.querySelector("img"));
+      if (!em.length || em.some(x => !/NO VIDEO/.test(nv(x)))) throw new Error("動画の無い枠に NO VIDEO が無い");
+      const ya = await (await fetch("../../shows/y/2025.json")).json(), al = ya.find(x => x.x);
+      if (ya.some(x => !x.l.length && x.h)) throw new Error("動画の無い演技に、別の出演の絵が付いている");
+      go("#s=" + al.e + "-" + al.id); await wait(() => d.querySelector(".nvp"), "動画の無い演技に NO VIDEO が無い");
+      if (d.querySelector(".im") || !d.querySelector(`a[href*="${al.x}"]`)) throw new Error("別の出演の絵が残っている、またはリンクが無い");
+      go("#db=1"); await wait(() => /データベース/.test(d.querySelector("h1")?.textContent) && d.querySelector(".g .k"), "データベースが開かない");
+      if (!/294|大会/.test(d.querySelector(".h span").textContent) || parseInt(d.querySelector(".h span").textContent) !== E1.length) throw new Error("データベースに全大会が無い");
+      const f0 = files();
       go("#e=jmba-1985-01"); await wait(() => d.querySelector(".r"), "1985年度の大会が開かない");
       if (!/分かっている団体だけ/.test(d.querySelector("#app").textContent)) throw new Error("昔の全国大会に「分かっている団体だけ」が無い");
-      if (files() !== 1) throw new Error("1つの大会を開くのに年度ファイルを " + files() + " 個読んだ");
+      if (files() - f0 !== 1) throw new Error("1つの大会を開くのに年度ファイルを " + files() + " 個読んだ");
       const s = await (await fetch("../../shows/y/1985.json")).json(), m = s.find(x => x.f.s === "dci-archive");
       go("#s=" + m.e + "-" + m.id); await wait(() => /得点の出典: dci-archive/.test(d.querySelector("#app").textContent), "得点の出典の名前が無い");
       // 共有: 演技と大会のページに出て、開いているページのURLを渡す
@@ -13030,7 +13049,7 @@ async function countSamples(ns, file, fromSec) {
       go("#e=dci-1999-02"); await wait(() => d.querySelector(".r"), "DCI 1999が開かない");
       const rs = [...d.querySelectorAll(".f .c")].map(x => x.firstChild.textContent.trim());
       if (rs.join() !== ["決勝", "部門決勝", "準決勝", "準々決勝", "アソシエイト決勝", "予選"].filter(r => rs.includes(r)).join() || rs.length < 2) throw new Error("ラウンドの並びが違う: " + rs);
-      go("#q=" + encodeURIComponent("1972 Argonne Rebels")); await wait(() => [...d.querySelectorAll(".r b")].some(x => /Argonne Rebels/.test(x.textContent)), "いちばん古い年まで探せない");
+      go("#db=1&q=" + encodeURIComponent("1972 Argonne Rebels")); await wait(() => [...d.querySelectorAll(".r b")].some(x => /Argonne Rebels/.test(x.textContent)), "いちばん古い年まで探せない");
     } finally { f.remove(); }
   });
   await test("実配信ファイル: ショウデータベースに二次情報のURLと未確認の内輪の言葉が混ざらない", async () => {

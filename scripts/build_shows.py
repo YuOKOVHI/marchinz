@@ -92,10 +92,13 @@ for s in d['shows']:
     for u in s['出典'].split():
         h=re.sub(r'^https?://(www\.)?','',u.split('#')[0])
         if not NG.search(u) and re.match(r'https?://[^\s"<>]+$',u) and h not in [x[0] for x in us]:us.append((h,u))
+    # この演技の動画が無い時は、別の出演の絵を借りない(動画があるように見えて流れないため)。別の出演へのリンクだけ渡す
+    alt='' if L or not c else c[0][1]
+    if not L:c=[]
     assert s['show_id'].startswith(s['event_id']+'-') and '||' not in ''.join(songs)+tt,sid
     out.append({'id':sid[len(s['event_id'])+1:],'t':nf(s['団体名']).strip(),'a':s['別表記'],'e':s['event_id'],'d':s['開催日'],'r':s['ラウンド'],'v':'' if s['部門'] in('未確認','(資料に部門名なし)') else s['部門'],'p':s['順位'],'s':s['スコア'],'g':g,'z':z,'w':tt,'m':songs,'b':s['編曲者'],
       'q':{k:1 for k,f in [('p','順位'),('s','スコア'),('w','タイトル'),('m','使用曲'),('b','編曲者'),('g','賞')] if s[f] and not sure(s[f+'_状態'])},
-      'f':{k:s[f+'_出典名'] for k,f in [('w','タイトル'),('m','使用曲'),('s','スコア')] if s[f] and s[f+'_出典名']},'h':c[0][1] if c else '','hq':c[0][0] if c else 9,'l':L,'o':tid.get(K(s['団体名']),''),'u':[x[1] for x in us][:5]})
+      'f':{k:s[f+'_出典名'] for k,f in [('w','タイトル'),('m','使用曲'),('s','スコア')] if s[f] and s[f+'_出典名']},'h':c[0][1] if c else '','hq':c[0][0] if c else 9,**({'x':alt} if alt else {}),'l':L,'o':tid.get(K(s['団体名']),''),'u':[x[1] for x in us][:5]})
 EV={e['event_id']:{'n':e['大会名'],'c':CN.get(e['大会'],e['大会']),'y':e['シーズン年'],'d':e['開始日'],'d2':e['終了日'],'x':'' if e['状態']=='開催' else {'未開催(予定)':'開催予定'}.get(e['状態'],e['状態']),'v':e['会場'].split(' 全部門')[0].split(' Div.')[0]} for e in d['events']}
 hh=SCHED
 # --- 大会の一覧に出す絵と本数、「ショウ」の並び(年度を読み込む前に要る分だけ、ここで決めておく) ---
@@ -106,13 +109,13 @@ BE=C.defaultdict(list)
 for s in out:BE[s['e']].append(s)
 PK={}
 for i in sorted(EV,key=lambda i:EV[i]['d'] or EV[i]['y'],reverse=True):
-    e=EV[i];l=sorted(BE[i],key=od);e['k']=len(l)
+    e=EV[i];l=sorted(BE[i],key=od);e['k']=len(l);e['m']=sum(bool(s['l']) for s in l)
     h=[s for s in l if s['h'] and s['hq']<3] or [s for s in l if s['h'] and s['hq']!=3];e['h']=h[0]['h'] if h else ''
     # 出場した全団体の結果が公式に残っていない大会。「分かっている団体だけ」と書く
     if l and (e['c']=='日本マーチングバンド協会' and e['y']<='1998' or 'DCJ CHAMPIONSHIP FINAL' in e['n'] and e['y'] in('1997','2003','2005','2007')):e['z']=1
     p,seen=PK.setdefault(e['c'],([],set()))
     for s in l:
-        if s['w'] and s['h'] and s['hq']<3 and s['t'] not in seen and s['h'] not in seen and len(p)<16:
+        if s['l'] and s['w'] and s['h'] and s['hq']<3 and s['t'] not in seen and s['h'] not in seen and len(p)<16:
             seen|={s['t'],s['h']};p.append([i+'-'+s['id'],s['t'],s['w'],s['h'],1 if s['q'].get('w') else 0,s['f'].get('w','')])
 HI=C.defaultdict(dict)
 for s in out:
@@ -125,7 +128,7 @@ def save(name,val):
 os.makedirs(R+'shows/y',exist_ok=True)
 for f in os.listdir(R+'shows/y'):
     if f[:-5] not in YF:os.remove(R+'shows/y/'+f)
-DBj={'n':len(out),'tn':len({s['t'] for s in out}),'e':EV,'h':hh,'p':{k:v[0] for k,v in PK.items()},'yv':{y:save('y/'+y+'.json',YF[y]) for y in sorted(YF,reverse=True)},'hv':save('hist.json',HI)}
+DBj={'n':len(out),'tn':len({s['t'] for s in out}),'vn':sum(bool(s['l']) for s in out),'vt':len({s['t'] for s in out if s['l']}),'e':EV,'h':hh,'p':{k:v[0] for k,v in PK.items()},'yv':{y:save('y/'+y+'.json',YF[y]) for y in sorted(YF,reverse=True)},'hv':save('hist.json',HI)}
 
 # ---------- トップと団体ページ用 ----------
 def clean(t):
@@ -154,7 +157,6 @@ for i,t,dd in [(r['団体ID'],r['元動画タイトル'] or r['大会名'],r['�
 Y={k:x for k,x in Y.items() if k.split('|')[1]>=str(int(lo.get(k.split('|')[0],'9999'))-1)}
 X={'rows':ER,'gone':json.load(open(R+'shows/exclude-videos.json',encoding='utf-8'))['gone'],
    'ev':{'e':[[e['大会名'],e['シーズン年'],e['開始日']] for e in d['events']],'v':{k:min(x) for k,x in sorted(ve.items()) if len(x)==1}},
-   'sch':[{'l':'r' if x['c']=='協会 地方' else 'k',**{k:x[k] for k in 'ansdwv'}} for x in sorted(hh,key=lambda x:x['d'],reverse=True) if x['c'] in('協会 地方','協会 都道府県')],
    'show':{'y':Y,'f':{k:' / '.join(sorted(SRC[k,x])) for k,x in Y.items() if '' not in SRC[k,x]},'v':dict(sorted(vt.items())),'q':{k:1 for k,x in list(Y.items())+sorted(vt.items()) if (k,x) not in good}}}
 def put(name,var,val,page):
     js='/* scripts/build_shows.py が作る。手で直さない */\nwindow.'+var+'='+dump(val)+';\n'
