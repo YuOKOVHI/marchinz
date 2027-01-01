@@ -75,7 +75,7 @@
   S.pv = false;
   S.pvBox = function (n) { return '<label class="mz-pv"><input type="checkbox" data-pv' + (S.pv ? " checked" : "") + "><span>POVを含む" + (n ? " <small>" + n.toLocaleString() + "本</small>" : "") + "</span></label>"; };
   document.addEventListener("change", function (e) {
-    if (!e.target.matches || !e.target.matches(".mz-pv input")) return;
+    if (!e.target.matches || !e.target.matches(".mz-pv input[data-pv]")) return;
     S.pv = e.target.checked; cache = null;
     document.dispatchEvent(new CustomEvent("mz:pov"));
   });

@@ -108,4 +108,4 @@ select.sw-c option{color:#0f2138}
 .sw-ft{flex-wrap:wrap}.sw-ft #swD{font-weight:600;font-size:13px}@media(max-width:899px){.sw-ft{gap:0 12px}.sw-ft #swD{flex:0 0 100%;white-space:normal}}
 
 /* 「POVを含む」 */
-.mz-pv{display:inline-flex;align-items:center;gap:10px;min-height:44px;color:#fff;font:600 14px/1 var(--mz-font);cursor:pointer}.mz-pv input{width:20px;height:20px;margin:0;accent-color:#ffc247}.mz-pv small{margin-left:4px;font-size:12px;font-weight:400;color:#a9b9cf}
+.mz-pv{display:inline-flex;align-items:center;gap:10px;min-height:44px;color:#fff;font:600 14px/1 var(--mz-font);cursor:pointer}#swV .mz-pv+.mz-pv{margin-left:24px}.mz-pv input{width:20px;height:20px;margin:0;accent-color:#ffc247}.mz-pv small{margin-left:4px;font-size:12px;font-weight:400;color:#a9b9cf}

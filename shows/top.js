@@ -43,15 +43,19 @@ var seen={};vids=[];MZ.rows.slice().sort(newest).forEach(function(r){if(seen[r.v
 home=[];var qs=["t","m","j","d","x","o","p"].map(function(g){return vids.filter(function(v){return v.g===g})});
 for(var i=0;home.length<vids.length;i++)qs.forEach(function(a){if(a[i])home.push(a[i])});
 /* 団体のカード。団体だけを撮った動画がある団体を先に、新しい順 */
-teams=MZ.teamList.map(function(t){var v=t.rows.filter(function(r){return r.k==="v"})[0];return{t:t,r:v||t.rows[0],own:v?1:0,yy:t.years}}).sort(function(a,b){return b.own-a.own||(a.r.date<b.r.date?1:a.r.date>b.r.date?-1:0)});
+teams=MZ.teamList.map(function(t){var v=t.rows.filter(function(r){return r.k==="v"})[0];return{t:t,r:v||t.rows[0],own:v?1:0,yy:t.years,nx:t.rows.filter(function(r){return!isMx(r)})}}).sort(function(a,b){return b.own-a.own||(a.r.date<b.r.date?1:a.r.date>b.r.date?-1:0)});
 pov=vids.filter(function(v){return v.g==="p"});
 }
 
+/* スリークロスの動画か。団体の一覧では、「スリークロスを含む」を押した時だけ数える(開いた時は、いつも含まない) */
+var mx=false;
+function isMx(r){return r.c==="x"||!!(r.ev&&EV[r.ev]&&EV[r.ev].g==="x")}
+function trows(x){return mx?x.t.rows:x.nx}
 function hit(n,f){return f.split(/[\s　]+/).every(function(w){return n.indexOf(MZ.norm(w))>=0})}
 function find(s){
  if(s.o||s.e)return(s.e?EV[s.e].rows:MZ.teams[s.o].rows.slice().sort(newest)).filter(function(r){return!s.y||s.e||r.y===s.y}).map(function(r){return{r:r,vid:r.vid}});
  if(s.m==="event")return evs.filter(function(e){return(!s.c||e.g===s.c)&&(!s.y||e.y===s.y)&&(!s.f||hit(e.n,s.f))}).map(function(e){return{e:e}});
- if(s.m==="team")return teams.filter(function(x){return(!s.y||x.yy[s.y])&&(!s.f||hit(x.t.n,s.f))});
+ if(s.m==="team")return teams.filter(function(x){return trows(x).some(function(r){return!s.y||r.y===s.y})&&(!s.f||hit(x.t.n,s.f))});
  if(s.m==="pov")return pov.filter(function(v){return(!s.y||v.y===s.y)&&(!s.part||MZ.hasPart(v.r,s.part))&&(!s.f||hit(v.r.n,s.f))});
  if(s.f)return MZ.rows.slice().sort(newest).filter(function(r){return(!s.y||r.y===s.y)&&hit(r.n,s.f)}).map(function(r){return{r:r,vid:r.vid}});
  return s.y?vids.filter(function(v){return v.y===s.y}):home;
@@ -69,7 +73,7 @@ function item(v){
 }
 /* 「団体」は絵を並べず、名前の一覧にする。最初は40団体、ボタンで全部 */
 function names(n){
- W.insertAdjacentHTML("beforeend",list.slice(shown,shown+n).map(function(v){return'<button type="button" class="sw-n" data-o="'+esc(v.t.id)+'"><b>'+esc(v.t.name)+"</b><small>"+v.t.rows.length.toLocaleString()+"本</small></button>"}).join(""));
+ W.insertAdjacentHTML("beforeend",list.slice(shown,shown+n).map(function(v){return'<button type="button" class="sw-n" data-o="'+esc(v.t.id)+'"><b>'+esc(v.t.name)+"</b><small>"+trows(v).length.toLocaleString()+"本</small></button>"}).join(""));
  shown=Math.min(list.length,shown+n);$("swMore").hidden=shown>=list.length;$("swMore").textContent="すべての団体を見る("+list.length.toLocaleString()+")";
 }
 function more(n){
@@ -100,7 +104,7 @@ function render(){
  else if(m==="pov")h=opts("swP","楽器",window.MZShow.PARTS,st.part);
  else{var h2="";if(st.f&&m==="all")h2=evs.filter(function(e){return hit(e.n,st.f)}).slice(0,NR.matches?2:4).map(function(e){return btn('data-e="'+esc(e.id)+'"',e.id,e.rows.length,null,"fa-trophy")}).join("");
   h=(st.f?MZ.teamList.filter(function(t){return hit(t.n,st.f)}).slice(0,NR.matches?4:8):TM.map(function(n){return MZ.teamList.filter(function(t){return t.name===n})[0]}).filter(Boolean)).map(tchip).join("")+h2}
- $("swV").innerHTML=m==="event"||m==="team"||In?window.MZShow.pvBox():"";$("swS").innerHTML=h;$("swS").classList.toggle("fx",!In&&!st.f);$("swS").classList.toggle("in",!!In);$("swB").firstChild.textContent=In?"絞り込む":[st.c?GN[st.c]:{event:"大会",team:"団体",pov:"POV"}[m],st.y,st.part].filter(Boolean).join("・")||"絞り込む";$("swS").classList.toggle("sg",!In&&!st.f&&(m==="all"||m==="team"));$("swS").scrollLeft=0;
+ $("swV").innerHTML=m==="event"||m==="team"||In?window.MZShow.pvBox()+(m==="team"&&!In?'<label class="mz-pv"><input type="checkbox" data-mx'+(mx?" checked":"")+"><span>スリークロスを含む</span></label>":""):"";$("swS").innerHTML=h;$("swS").classList.toggle("fx",!In&&!st.f);$("swS").classList.toggle("in",!!In);$("swB").firstChild.textContent=In?"絞り込む":[st.c?GN[st.c]:{event:"大会",team:"団体",pov:"POV"}[m],st.y,st.part].filter(Boolean).join("・")||"絞り込む";$("swS").classList.toggle("sg",!In&&!st.f&&(m==="all"||m==="team"));$("swS").scrollLeft=0;
  $("swN").textContent=list.length.toLocaleString();$("swU").textContent=In||(m==="all"&&st.f)?"件":UN[m];$("swX").hidden=!st.f;
  $("swM").textContent=In||st.f&&m==="all"||m==="pov"||st.y&&m==="all"?"新しい順":m==="event"?"大会を押すと、その動画が並びます":m==="team"?"動画の多い順 ・ 団体を押すと、その動画が並びます":"各分類の新しい動画から";
  $("swO").hidden=!(st.e&&EV[st.e].u);if(st.e)$("swO").href=EV[st.e].u;
@@ -125,7 +129,7 @@ document.querySelector(".sw").addEventListener("click",function(ev){
  else if(d.back){st.e=st.o="";render()}
  else if(d.r){st=Z(st.m);q.value="";render()}
  else if(b.classList.contains("sw-ar"))W.scrollBy({left:(b.classList.contains("l")?-1:1)*(W.clientWidth+8),behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth"})});
-document.querySelector(".sw").addEventListener("change",function(e){if(e.target.id==="swY"){st.y=e.target.value;render()}if(e.target.id==="swC"){st.c=e.target.value;st.y=st.f=$("swQ").value="";render()}if(e.target.id==="swP"){st.part=e.target.value;render()}});
+document.querySelector(".sw").addEventListener("change",function(e){if(e.target.hasAttribute("data-mx")){mx=e.target.checked;render();$("swV").querySelector("[data-mx]").focus({preventScroll:true});return}if(e.target.id==="swY"){st.y=e.target.value;render()}if(e.target.id==="swC"){st.c=e.target.value;st.y=st.f=$("swQ").value="";render()}if(e.target.id==="swP"){st.part=e.target.value;render()}});
 W.addEventListener("scroll",function(){arrows();if(!NR.matches&&!W.classList.contains("ls")&&shown<list.length&&W.scrollLeft+W.clientWidth*2>W.scrollWidth)more(60)},{passive:true});
 W.addEventListener("click",function(e){var a=e.target.closest("a[data-yt]");if(a&&!window.MZShow.plain(e)){at=[scrollY,W.scrollLeft];window.MZShow.open(e,a.getAttribute("href"),1)}});
 $("swA").addEventListener("click",window.MZShow.go);

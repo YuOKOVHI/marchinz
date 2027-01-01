@@ -13215,6 +13215,13 @@ async function countSamples(ns, file, fromSec) {
       const d = f.contentDocument, box = () => d.querySelector("#swV input"), num = () => +d.querySelector("#swN").textContent.replace(/,/g, "");
       if (box()) throw new Error("「すべて」に「POVを含む」が出ている");
       d.querySelector('#swF [data-m="team"]').click();
+      /* トップの団体の一覧も、「スリークロスを含む」は最初は外れている */
+      const mx = () => d.querySelector("#swV [data-mx]"), isMix = t => t.rows.every(r => r.c === "x"), shown = () => { const b = d.querySelector("#swMore"); if (!b.hidden) b.click(); return [...d.querySelectorAll("#swW [data-o]")].map(x => x.dataset.o); };
+      if (!mx() || mx().checked) throw new Error("トップに「スリークロスを含む」が無い、または最初から入っている");
+      const m0 = shown(); if (m0.length !== num() || m0.some(k => isMix(MZ.teams[k]))) throw new Error("最初からスリークロスだけの団体が並んでいる");
+      const foc = () => +[...d.querySelectorAll("#swW [data-o]")].find(x => x.dataset.o === "o12tkphz").querySelector("small").textContent.replace(/\D/g, ""), f0 = foc();
+      mx().click(); const m1 = shown(); if (m1.length !== MZ.teamList.length || !mx().checked || box().checked || !(foc() > f0)) throw new Error(`押してもスリークロスの団体が入らない: ${m0.length} → ${m1.length} / ${MZ.teamList.length}`);
+      mx().click(); if (num() !== m0.length || mx().checked) throw new Error("外してもスリークロスの団体が残る");
       const n0 = num(); if (!box() || box().checked) throw new Error("「POVを含む」が無い、または最初から入っている");
       if (box().closest("label").getBoundingClientRect().height < 44) throw new Error("「POVを含む」が44px未満");
       box().click(); const n1 = num();
@@ -13257,11 +13264,21 @@ async function countSamples(ns, file, fromSec) {
       if (hs.indexOf("団体") < 0 || hs.indexOf("団体") > hs.indexOf("大会")) throw new Error("団体が大会より先に無い: " + hs);
       if ([...d.querySelectorAll("#app .tl a")].some(x => x.getBoundingClientRect().height < 44)) throw new Error("団体の行が44px未満");
       d.querySelector("#ta").click();
-      const keys = new Set(all.filter(s => s.l.length).map(s => s.t + (s.t === "GENESIS" && /^dci-/.test(s.e) ? "|d" : "")));
-      if (cnt() !== keys.size) throw new Error(`団体の一覧の数がデータと違う: ${cnt()} / ${keys.size}`);
-      w.location.hash = "#y=2026"; for (let i = 0; i < 100 && !(cnt() && cnt() < keys.size); i++) await nap(50);
-      const y = new Set(all.filter(s => s.l.length && /-2026-/.test(s.e)).map(s => s.t + (s.t === "GENESIS" && /^dci-/.test(s.e) ? "|d" : "")));
-      if (cnt() !== y.size) throw new Error(`2026年度の団体の数が違う: ${cnt()} / ${y.size}`);
+      const names = (q, mix) => new Set(all.filter(s => s.l.length && q.test(s.e) && (mix || !/^mix3-/.test(s.e))).map(s => s.t + (s.t === "GENESIS" && /^dci-/.test(s.e) ? "|d" : "")));
+      const keys = names(/./, true), nomix = names(/./, false), mx = () => d.querySelector("#app [data-mx]"), one = n => +[...d.querySelectorAll("#app .tl a")].find(a => a.querySelector("b").textContent === n).querySelector("small").textContent.replace(/\D/g, "");
+      /* 「スリークロスを含む」: 最初は外れていて、スリークロスだけの団体は出ない。押すと全部、外すと戻る */
+      if (!mx() || mx().checked) throw new Error("「スリークロスを含む」が無い、または最初から入っている");
+      if (mx().closest("label").getBoundingClientRect().height < 44) throw new Error("「スリークロスを含む」が44px未満");
+      if (!(nomix.size < keys.size - 100) || cnt() !== nomix.size) throw new Error(`最初の団体の数が違う: ${cnt()} / ${nomix.size}`);
+      const a0 = one("allure"); mx().click();
+      if (cnt() !== keys.size || !mx().checked) throw new Error(`団体の一覧の数がデータと違う: ${cnt()} / ${keys.size}`);
+      if (!(one("allure") > a0)) throw new Error("押しても、両方に出る団体の演技の数が増えない");
+      w.location.hash = "#y=2026"; for (let i = 0; i < 100 && !(cnt() && cnt() < keys.size && mx()); i++) await nap(50);
+      for (const on of [true, false]) { if (mx().checked !== on) mx().click(); const y = names(/-2026-/, on); if (cnt() !== y.size) throw new Error(`2026年度の団体の数が違う(スリークロス ${on}): ${cnt()} / ${y.size}`); }
+      /* スリークロスの大会だけを見ている時は、欄を出さずに全部並べる */
+      w.location.hash = "#c=" + encodeURIComponent("スリークロス"); for (let i = 0; i < 100 && mx(); i++) await nap(50);
+      if (d.querySelector("#ta")) d.querySelector("#ta").click();
+      const m3 = new Set(all.filter(s => s.l.length && /^mix3-/.test(s.e)).map(s => s.t)); if (mx() || cnt() !== m3.size) throw new Error(`スリークロスの団体の数が違う: ${cnt()} / ${m3.size}`);
     } finally { f.remove(); }
     /* GENESIS: 国内とDCIの歴代のショウが、互いに混ざらない */
     const hist = await js("shows/hist.json");
