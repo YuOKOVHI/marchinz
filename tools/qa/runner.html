@@ -12938,6 +12938,33 @@ async function countSamples(ns, file, fromSec) {
       // スマホでは横に送らず、縦に並べる
       const side = ["#swF", "#swS", "#swW"].filter(q => { const e = d.querySelector(q); return e.scrollWidth > e.clientWidth + 1 && w.getComputedStyle(e).overflowX !== "hidden" && w.getComputedStyle(e).overflowX !== "visible"; });
       if (side.length || d.documentElement.scrollWidth > 390) throw new Error(`スマホで横に広がる: ${side.join()} ${d.documentElement.scrollWidth}px`);
+      // 選ぶ欄は「絞り込む」を押した時だけ、同じ幅で並ぶ
+      const seen = (q) => [...d.querySelectorAll(q)].filter(x => x.getClientRects().length);
+      if (seen("#swF *,#swS *").length) throw new Error("絞り込みが最初から開いている");
+      d.querySelector("#swB").click();
+      const ws = seen("#swF .sw-c").map(x => Math.round(x.getBoundingClientRect().width));
+      if (ws.length !== 4 || Math.max(...ws) - Math.min(...ws) > 1) throw new Error("絞り込みの選択肢の幅がそろっていない: " + ws);
+      d.querySelector("#swB").click();
+      if (seen("#swF *,#swS *").length) throw new Error("もう一度押しても絞り込みが閉じない");
+      // ショウ動画の「保存」: ログイン中は保存先の窓が開き、選ぶとその動画が保存され、保存済みの印が付く
+      const sv = [...d.querySelectorAll("#swW .mz-sv")], saved = [];
+      if (!sv.length || sv.some(b => b.getBoundingClientRect().width < 44 || b.getBoundingClientRect().height < 44)) throw new Error("保存ボタンが無い、または44px未満");
+      const fake = { orderBy: () => fake, limit: () => fake, collection: () => fake, doc: () => fake, get: async () => ({ exists: false, docs: [], forEach: () => {}, data: () => ({}) }), set: async (v) => { saved.push(v); } };
+      const keep = w.MLL_AUTH;
+      w.MLL_AUTH = Object.assign({}, w.MLL_AUTH, { getUser: () => ({ id: "qa" }), getDb: () => fake });
+      try {
+        sv[0].click();
+        const dlg = d.querySelector("#mz-video-mylist-picker");
+        for (let i = 0; i < 60 && !dlg.open; i++) await new Promise(r => setTimeout(r, 50));
+        if (!dlg.open || !dlg.getClientRects().length) throw new Error("トップで保存先の窓が見えない");
+        dlg.querySelector('input[value="__new__"]').click();
+        dlg.querySelector("[data-mz-new-list-name]").value = "QA";
+        dlg.querySelector("[data-mz-picker-confirm]").click();
+        for (let i = 0; i < 60 && !saved.some(v => v.video_id); i++) await new Promise(r => setTimeout(r, 50));
+        const got = saved.find(v => v.video_id);
+        if (!got || got.url !== w.MarchinZVideoMylist.urlKey(sv[0].dataset.sv) || !got.event_title || !got.channel_url) throw new Error("保存した内容が違う: " + JSON.stringify(got));
+        if (!sv[0].classList.contains("on")) throw new Error("保存済みの印が付かない");
+      } finally { w.MLL_AUTH = keep; }
       const n = d.querySelectorAll("#swW .sw-t").length;
       d.querySelector("#swMore").click();
       if (n !== 7 || d.querySelectorAll("#swW .sw-t").length <= n) throw new Error(`「もっと見る」で増えない: ${n}`);

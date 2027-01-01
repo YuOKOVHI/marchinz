@@ -320,6 +320,8 @@
 
   function setMsg(text, isErr) {
     const m = msgEl();
+    // マイリスト以外のページ(トップ・団体ページ)で保存した時は、画面の下に知らせる
+    if (text && !m?.getClientRects().length) window.MZToast?.[isErr ? "err" : "ok"]?.(text);
     if (!m) return;
     if (!text) {
       m.hidden = true;
@@ -790,6 +792,7 @@
       const nm = (newName?.value || "").trim();
       if (!nm) {
         setMsg("新しいリストの名前を入力してください。", true);
+        newName?.focus();
         return;
       }
       const oshi = (newOshi?.value || "").trim();

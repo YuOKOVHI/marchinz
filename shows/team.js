@@ -20,8 +20,8 @@
   function card(r, T, key) {
     var p = r.c === "p" ? S.pov(r) : null, vk = r.vid + "@" + r.t, own = SHOW.v[vk] || (/「([^」]+)」/.exec(r.title) || [])[1];
     var t = p ? p.show || T : r.c === "x" ? own || "" : T, k = p && p.show ? "" : r.c === "x" ? vk : key;
-    return '<a class="pc" href="' + esc(S.yt(r)) + '" target="_blank" rel="noopener" data-title="' + esc((r.team ? r.team + " " : "") + (t || r.title)) + '"><img loading="lazy" alt="" src="' + S.thumb(r.vid) + '"><span class="tx">' +
-      (t ? "<em>" + q(t, k) + "</em>" : "") + "<b>" + esc(place(r, p)) + "</b><i>" + esc(S.fmt(r.date)) + "</i></span></a>";
+    return '<div class="pc"><a class="pl" href="' + esc(S.yt(r)) + '" target="_blank" rel="noopener" data-title="' + esc((r.team ? r.team + " " : "") + (t || r.title)) + '"><img loading="lazy" alt="" src="' + S.thumb(r.vid) + '"><span class="tx">' +
+      (t ? "<em>" + q(t, k) + "</em>" : "") + "<b>" + esc(place(r, p)) + "</b><i>" + esc(S.fmt(r.date)) + "</i></span></a>" + S.saveBtn(r, (r.team ? r.team + " " : "") + (t || r.title)) + "</div>";
   }
   function html(t) {
     var G = {};
@@ -83,7 +83,7 @@
     var first = !shown || shown.split("/")[0] !== t.id;
     if (!shown) baseTitle = document.title;
     teamTitle = t.name + "のショウ動画｜MarchinZ";
-    shown = key; box.innerHTML = html(t); box.hidden = false; document.documentElement.classList.add("mz-team-on");
+    shown = key; box.innerHTML = html(t); S.syncSaves(); box.hidden = false; document.documentElement.classList.add("mz-team-on");
     document.title = teamTitle;
     if (first) window.scrollTo(0, 0);
   }
@@ -131,7 +131,7 @@
     } else if (act === "share" && t) share(t);
     else if (act === "years") b.parentNode.classList.add("all");
     else if (act === "back") leave();
-    else if (b.matches(".pc,[data-yt]")) S.play(e, b, b.dataset.title);
+    else if (b.matches(".pl,[data-yt]")) S.play(e, b, b.dataset.title);
   });
   keep();
   sync();

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ja" data-mz-videos="off" data-mz-version="2.50.1" data-mz-channel="beta">
+<html lang="ja" data-mz-videos="off" data-mz-version="2.51.0" data-mz-channel="beta">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -104,8 +104,8 @@
     <link rel="stylesheet" href="vendor/fontawesome/css/all.min.css?v=1.25.64" />
     <link rel="stylesheet" href="styles.css?v=2.37.0" />
     <link rel="stylesheet" href="marchinz-brushup.css?v=2.50.0" />
-    <link rel="stylesheet" href="shows/top.css?v=2.50.1" />
-    <link rel="stylesheet" href="shows/team.css?v=2.50.1" />
+    <link rel="stylesheet" href="shows/top.css?v=2.51.0" />
+    <link rel="stylesheet" href="shows/team.css?v=2.51.0" />
     <!-- Microsoft Clarity -->
     <script type="text/javascript">
       (function(c,l,a,r,i,t,y){
@@ -144,7 +144,7 @@
               マーチングコミュニティ「MarchinZ（マーチンズ）」
             </p>
           </div>
-          <a href="/shows/" class="site-db-entry site-db-entry--sp"><i class="fa-solid fa-database" aria-hidden="true"></i>データベース</a>
+          <a href="/shows/" class="site-db-entry site-db-entry--sp">ショウ動画一覧</a>
           <button
             type="button"
             id="site-mobile-nav-toggle"
@@ -157,7 +157,7 @@
           </button>
         </div>
         <div class="site-brand-actions" id="site-brand-actions">
-          <a href="/shows/" class="site-db-entry"><i class="fa-solid fa-database" aria-hidden="true"></i>データベース</a>
+          <a href="/shows/" class="site-db-entry">ショウ動画一覧</a>
           <a
             href="#signup"
             class="site-brand-action-btn site-brand-action-btn--accent"
@@ -174,7 +174,7 @@
           >
         </div>
         <div class="site-brand-user-area" id="site-brand-user-area" hidden>
-          <a href="/shows/" class="site-db-entry"><i class="fa-solid fa-database" aria-hidden="true"></i>データベース</a>
+          <a href="/shows/" class="site-db-entry">ショウ動画一覧</a>
           <a
             href="#profile"
             class="site-brand-user-profile-link"
@@ -395,7 +395,7 @@
             >
           </div>
           <a href="#videos" data-page="videos" class="site-mobile-drawer-nav-link">大会動画</a>
-          <a href="/shows/" class="site-mobile-drawer-nav-link">ショウデータベース</a>
+          <a href="/shows/" class="site-mobile-drawer-nav-link">ショウ動画一覧</a>
           <a href="#youtube" data-page="youtube" class="site-mobile-drawer-nav-link">YouTube</a>
           <a href="#webmagazine" data-page="webmagazine" class="site-mobile-drawer-nav-link">メディア</a>
           <a href="#creators" data-page="creators" class="site-mobile-drawer-nav-link">クリエイター</a>
@@ -824,11 +824,39 @@
       </div>
     </div>
 
+    <!-- 保存先のリストを選ぶ窓。どのページからも開くので、ページの外に置く -->
+        <dialog id="mz-video-mylist-picker" class="mz-video-mylist-picker" aria-labelledby="mz-video-mylist-picker-title">
+          <div class="mz-picker-dialog-surface">
+            <h3 id="mz-video-mylist-picker-title" class="mz-picker-dialog-title" data-mz-picker-title>保存先のリスト</h3>
+            <p class="mz-picker-dialog-lead">追加する動画の保存先を選んでください。</p>
+            <div data-mz-picker-lists class="mz-picker-lists"></div>
+            <div data-mz-picker-new class="mz-picker-new-block" hidden>
+              <label class="mz-picker-new-name-label">
+                新しいリストの名前
+                <input type="text" data-mz-new-list-name class="mz-picker-new-name-input" maxlength="120" />
+              </label>
+              <label class="mz-picker-new-oshi-label">
+                推しポイント！
+                <textarea
+                  data-mz-new-list-oshi
+                  class="mz-picker-new-oshi-input"
+                  rows="2"
+                  maxlength="240"
+                  placeholder="任意（あとから編集できます）"
+                ></textarea>
+              </label>
+            </div>
+            <div class="mz-picker-actions">
+              <button type="button" class="btn-reset-search" data-mz-picker-cancel>キャンセル</button>
+              <button type="button" class="btn-share-search btn-marchinz-spotlight" data-mz-picker-confirm>追加</button>
+            </div>
+          </div>
+        </dialog>
     <!-- トップのショウ動画エリア(shows/top.js)と団体ページ(shows/team.js)。main の幅に縛られないよう外に置く -->
 <section class="sw" id="mz-show-wall" aria-label="ショウ動画">
  <div class="sw-in">
   <div class="sw-row">
-   <div class="sw-h"><h2>ショウ動画</h2><p aria-live="polite"><b id="swN"></b> <span id="swU">本</span></p></div>
+   <div class="sw-h"><h2>ショウ動画</h2><p aria-live="polite"><b id="swN"></b> <span id="swU">本</span></p><button type="button" class="sw-b" id="swB" aria-expanded="false" aria-controls="swF swS"><span>絞り込む</span></button></div>
    <label class="sw-q"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input id="swQ" type="search" placeholder="団体名・大会名で探す" aria-label="団体名・大会名で探す" autocomplete="off" enterkeyhint="search"><button id="swX" type="button" aria-label="消す" hidden><i class="fa-solid fa-xmark"></i></button></label>
   </div>
   <div class="sw-f" id="swF"></div>
@@ -1226,34 +1254,6 @@
           <p id="mll-mylist-msg" class="mll-mylist-msg" hidden></p>
           <div id="mll-mylist-video-host"></div>
         </section>
-
-        <dialog id="mz-video-mylist-picker" class="mz-video-mylist-picker" aria-labelledby="mz-video-mylist-picker-title">
-          <div class="mz-picker-dialog-surface">
-            <h3 id="mz-video-mylist-picker-title" class="mz-picker-dialog-title" data-mz-picker-title>保存先のリスト</h3>
-            <p class="mz-picker-dialog-lead">追加する大会動画の保存先を選んでください。</p>
-            <div data-mz-picker-lists class="mz-picker-lists"></div>
-            <div data-mz-picker-new class="mz-picker-new-block" hidden>
-              <label class="mz-picker-new-name-label">
-                新しいリストの名前
-                <input type="text" data-mz-new-list-name class="mz-picker-new-name-input" maxlength="120" />
-              </label>
-              <label class="mz-picker-new-oshi-label">
-                推しポイント！
-                <textarea
-                  data-mz-new-list-oshi
-                  class="mz-picker-new-oshi-input"
-                  rows="2"
-                  maxlength="240"
-                  placeholder="任意（あとから編集できます）"
-                ></textarea>
-              </label>
-            </div>
-            <div class="mz-picker-actions">
-              <button type="button" class="btn-reset-search" data-mz-picker-cancel>キャンセル</button>
-              <button type="button" class="btn-share-search btn-marchinz-spotlight" data-mz-picker-confirm>追加</button>
-            </div>
-          </div>
-        </dialog>
 
         <div
           id="browse-org-overlay"
@@ -2022,7 +2022,7 @@
               aria-labelledby="prof-tab-videos"
             >
               <p class="user-profile-pane-lead">
-                推しポイント！をリストごとに。
+                推しポイント！をリストごとに。トップのショウ動画の「保存」から登録できます。
               </p>
               <div id="prof-mylist-videos" class="user-profile-mylist-videos-root"></div>
             </div>
@@ -4510,7 +4510,7 @@
     <script defer src="marchinz-engage-ui.js?v=1.25.64"></script>
     <script defer src="marchinz-icons.js?v=2.5.3"></script>
     <script defer src="mll-role.js?v=1.28.1"></script>
-    <script defer src="mll-video-mylist.js?v=2.9.5"></script>
+    <script defer src="mll-video-mylist.js?v=2.51.0"></script>
     <script defer src="mll.js?v=1.26.62"></script>
     <script defer src="calendar-events.js?v=2.9.5"></script>
     <script defer src="community.js?v=2.10.0"></script>
@@ -4521,9 +4521,9 @@
     <script defer src="user-profile-page.js?v=2.10.0"></script>
     <script defer src="marchinz-base.js?v=1.39.66"></script>
     <script defer src="shows/extra.js?v=3032a2d22e"></script>
-    <script defer src="shows/core.js?v=2.50.1"></script>
-    <script defer src="shows/top.js?v=2.50.1"></script>
-    <script defer src="shows/team.js?v=2.50.1"></script>
+    <script defer src="shows/core.js?v=2.51.0"></script>
+    <script defer src="shows/top.js?v=2.51.0"></script>
+    <script defer src="shows/team.js?v=2.51.0"></script>
     <script defer src="app.js?v=2.50.0"></script>
     <script defer src="marchinz-top-highlights.js?v=2.21.5"></script>
     <script defer src="marchinz-confetti.js?v=1.28.0"></script>

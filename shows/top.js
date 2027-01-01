@@ -79,12 +79,13 @@ function more(n){
  var h="";list.slice(shown,shown+n).forEach(function(v,k){if(v.h){var z=v.h;h+='<div class="sw-t no'+(z.s?" st":"")+'"><span><b>'+esc(z.n)+"</b>"+(z.s?"<em><u>"+esc(/^予定の記録/.test(z.s)?"予定・結果は未確認":z.s)+"</u></em>":"")+"<em>"+esc(z.d.slice(0,4)+"."+z.w)+"</em><em>"+esc(z.v||"会場は未確認")+"</em></span></div>";return}
   if(v.a){var y=v.a.r;h+='<button type="button" class="sw-t no" data-a="'+esc(v.a.a)+'" data-al="'+v.a.l+'"><span><b>'+esc(v.a.a)+"</b><em>"+(y.length?"記録 "+y.length+"件 ・ "+(y.length>1?y[y.length-1].d.slice(0,4)+"–":"")+y[0].d.slice(0,4):"記録はまだありません")+"</em></span></button>";return}
   var x=item(v),big=(NR.matches?!(shown+k):(shown+k)%13===0)&&list.length>2;
-  h+=(x.ev||x.t?'<button type="button" data-'+(x.ev?"e":"o")+'="'+esc(x.ev||x.t)+'"':'<a href="'+esc(x.url)+'" target="_blank" rel="noopener" data-yt="1"')+' class="sw-t'+(big?" big":"")+'"><img alt="" loading="lazy" src="'+MZ.thumb(x.vid,big?"hqdefault":"mqdefault")+'"><span><b>'+(x.w?"<u>"+esc(x.b)+"</u>":esc(x.b))+"</b><em>"+esc(x.s)+"</em></span>"+(x.ev||x.t?"</button>":"</a>")});
- shown=Math.min(list.length,shown+n);W.insertAdjacentHTML("beforeend",h);$("swMore").hidden=!NR.matches||shown>=list.length;
+  h+=(x.ev||x.t?'<button type="button" data-'+(x.ev?"e":"o")+'="'+esc(x.ev||x.t)+'" class="sw-t'+(big?" big":"")+'">':'<div class="sw-t'+(big?" big":"")+'"><a href="'+esc(x.url)+'" target="_blank" rel="noopener" data-yt="1">')+'<img alt="" loading="lazy" src="'+MZ.thumb(x.vid,big?"hqdefault":"mqdefault")+'"><span><b>'+(x.w?"<u>"+esc(x.b)+"</u>":esc(x.b))+"</b><em>"+esc(x.s)+"</em></span>"+(x.ev||x.t?"</button>":"</a>"+window.MZShow.saveBtn(v.r,x.b,v.live&&v.live.title)+"</div>")});
+ shown=Math.min(list.length,shown+n);W.insertAdjacentHTML("beforeend",h);window.MZShow.syncSaves();$("swMore").hidden=!NR.matches||shown>=list.length;
 }
 function arrows(){var a=document.querySelectorAll(".sw-ar");a[0].hidden=W.scrollLeft<10;a[1].hidden=W.scrollLeft+W.clientWidth>=W.scrollWidth-10}
 function btn(attr,label,n,on,ic){return'<button type="button" class="sw-c" '+attr+(on==null?"":' aria-pressed="'+on+'"')+">"+(ic?'<i class="fa-solid '+ic+'" aria-hidden="true"></i>':"")+esc(label)+(n==null?"":" <small>"+n.toLocaleString()+"</small>")+"</button>"}
-function opts(id,label,a,cur){return'<select class="sw-c" id="'+id+'" aria-label="'+label+'"><option value="">'+label+"</option>"+a.map(function(y){return"<option"+(cur===y?" selected":"")+">"+esc(y)+"</option>"}).join("")+"</select>"}
+/* 選ぶ欄。見える文字は小さく、選択欄そのものは16pxのまま重ねる(iPhoneは16px未満だと画面が拡大する) */
+function opts(id,label,a,cur,all){var t=all||label;return'<span class="sw-p"><span aria-hidden="true">'+a.reduce(function(s,y){return(Array.isArray(y)?y[0]:y)===cur?esc(Array.isArray(y)?y[1]:y):s},t)+'</span><select id="'+id+'" aria-label="'+label+'">'+(all===0?"":'<option value="">'+t+"</option>")+a.map(function(y){var v=Array.isArray(y)?y:[y,y];return'<option value="'+esc(v[0])+'"'+(cur===v[0]?" selected":"")+">"+esc(v[1])+"</option>"}).join("")+"</select></span>"}
 var TM=["THE FOCUS","湘南ドルフィンズ・マーチングバンド","THE YOKOHAMA SCOUTS","SENDAI Verdures","Bluecoats"],
  PH={all:"団体名・大会名で探す",event:"大会名で探す",team:"団体名で探す",pov:"団体・楽器で探す"},UN={all:"本",event:"大会",team:"団体",pov:"本"};
 function tchip(t){return btn('data-o="'+esc(t.id)+'"',t.name,t.rows.length)}
@@ -92,16 +93,17 @@ function render(){
  var m=st.m,In=st.e||st.o||st.a;list=find(st);shown=0;W.innerHTML="";W.scrollLeft=0;
  $("swQ").placeholder=PH[m];$("swQ").setAttribute("aria-label",PH[m]);
  var ys=m==="event"?evs:m==="pov"?pov:vids;
- $("swF").innerHTML=btn('data-m="all"',"すべて",vids.length,m==="all")+btn('data-m="event"',"大会",evs.length,m==="event","fa-trophy")+btn('data-m="team"',"団体名",teams.length,m==="team","fa-users")+btn('data-m="pov"',"POV",pov.length,m==="pov")+
-  (In||st.l==="r"||st.l==="k"?"":opts("swY","年",Object.keys(ys.reduce(function(a,v){a[v.y]=1;return a},{})).sort().reverse(),st.y));
+ $("swF").innerHTML=btn('data-m="all"',"すべて",null,m==="all")+btn('data-m="event"',"大会",null,m==="event")+btn('data-m="team"',"団体",null,m==="team")+btn('data-m="pov"',"POV",null,m==="pov")+
+  (In||st.l==="r"||st.l==="k"?"":opts("swY","年",Object.keys(ys.reduce(function(a,v){a[v.y]=1;return a},{})).sort().reverse(),st.y,NR.matches?"すべての年":""));
  var h="";
  if(In)h='<button type="button" class="sw-c is-b" data-back="1"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i>'+(st.a?"戻る":m==="event"?"大会の一覧へ":m==="team"?"団体の一覧へ":"戻る")+'</button><strong class="sw-now">'+esc(st.a||st.e||MZ.teams[st.o].name)+"</strong>";
+ else if(NR.matches&&m==="event")h=opts("swC","大会の種類",G.filter(function(g){return evs.some(function(e){return e.g===g[0]})}),st.c,"すべての大会")+(st.c==="j"?opts("swL","全国・地方・都道府県",LV,st.l||"n",0):"");
  else if(st.c==="j")h='<button type="button" class="sw-c is-b" data-up="1" aria-label="大会の種類へ戻る"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i>協会</button>'+LV.map(function(l){return btn('data-l="'+l[0]+'"',l[1],l[0]==="n"?evs.filter(function(e){return e.g==="j"}).length:areas.filter(function(a){return a.l===l[0]}).length,(st.l||"n")===l[0])}).join("");
- else if(m==="event")h=G.filter(function(g){return g[0]!=="p"}).map(function(g){return btn('data-c="'+g[0]+'"',g[1],evs.filter(function(e){return e.g===g[0]}).length,st.c===g[0])}).join("");
+ else if(m==="event")h=G.filter(function(g){return evs.some(function(e){return e.g===g[0]})}).map(function(g){return btn('data-c="'+g[0]+'"',g[1],evs.filter(function(e){return e.g===g[0]}).length,st.c===g[0])}).join("");
  else if(m==="pov")h=opts("swP","楽器",window.MZShow.PARTS,st.part);
- else{if(st.f&&m==="all")h=evs.filter(function(e){return hit(e.n,st.f)}).slice(0,4).map(function(e){return btn('data-e="'+esc(e.id)+'"',e.id,e.rows.length,null,"fa-trophy")}).join("");
-  h+=(st.f?MZ.teamList.filter(function(t){return hit(t.n,st.f)}).slice(0,8):TM.map(function(n){return MZ.teamList.filter(function(t){return t.name===n})[0]}).filter(Boolean)).map(tchip).join("")}
- $("swS").innerHTML=h;$("swS").classList.toggle("sg",!In&&!st.f&&(m==="all"||m==="team"));$("swS").scrollLeft=0;
+ else{if(st.f&&m==="all")h=evs.filter(function(e){return hit(e.n,st.f)}).slice(0,NR.matches?2:4).map(function(e){return btn('data-e="'+esc(e.id)+'"',e.id,e.rows.length,null,"fa-trophy")}).join("");
+  h+=(st.f?MZ.teamList.filter(function(t){return hit(t.n,st.f)}).slice(0,NR.matches?4:8):TM.map(function(n){return MZ.teamList.filter(function(t){return t.name===n})[0]}).filter(Boolean)).map(tchip).join("")}
+ $("swS").innerHTML=h;$("swS").classList.toggle("fx",!In&&!st.f);$("swB").firstChild.textContent=In?"絞り込む":[st.c?GN[st.c]:{event:"大会",team:"団体",pov:"POV"}[m],st.l&&LV.filter(function(l){return l[0]===st.l})[0][1],st.y,st.part].filter(Boolean).join("・")||"絞り込む";$("swS").classList.toggle("sg",!In&&!st.f&&(m==="all"||m==="team"));$("swS").scrollLeft=0;
  $("swN").textContent=list.length.toLocaleString();$("swU").textContent=st.a?"件":st.l==="r"?"地方":st.l==="k"?"都道府県":In||(m==="all"&&st.f)?"件":UN[m];$("swX").hidden=!st.f;
  $("swM").textContent=st.a?(list.length?"公式の資料で確かめた開催の記録 ・ 新しい順":""):In||st.f&&m==="all"||m==="pov"||st.y&&m==="all"?"新しい順":st.l==="r"||st.l==="k"?"大会を押すと、開催の記録が並びます":m==="event"?"大会を押すと、その動画が並びます":m==="team"?"団体を押すと、その動画が並びます":"各分類の新しい動画から";
  $("swA").hidden=!st.o;if(st.o)$("swA").href="/?o="+encodeURIComponent(st.o)+"#videos";
@@ -114,6 +116,7 @@ var tm;$("swQ").addEventListener("input",function(){clearTimeout(tm);tm=setTimeo
 document.querySelector(".sw").addEventListener("click",function(ev){
  var b=ev.target.closest("button");if(!b)return;var d=b.dataset,q=$("swQ");
  if(b.id==="swMore"){more(12);return}
+ if(b.id==="swB"){b.setAttribute("aria-expanded",sec.classList.toggle("op"));return}
  if(b.id==="swX"){st.f=st.o=st.e=st.a=q.value="";render();q.focus()}
  else if(d.m){st=Z(d.m);q.value="";render()}
  else if(d.k){var f=st.f;st=Z();st.f=f;render()}
@@ -126,7 +129,7 @@ document.querySelector(".sw").addEventListener("click",function(ev){
  else if(d.back){st.e=st.o=st.a="";render()}
  else if(d.r){st=Z(st.m);q.value="";render()}
  else if(b.classList.contains("sw-ar"))W.scrollBy({left:(b.classList.contains("l")?-1:1)*W.clientWidth*.8,behavior:"smooth"})});
-document.querySelector(".sw").addEventListener("change",function(e){if(e.target.id==="swY"){st.y=e.target.value;render()}if(e.target.id==="swP"){st.part=e.target.value;render()}});
+document.querySelector(".sw").addEventListener("change",function(e){if(e.target.id==="swY"){st.y=e.target.value;render()}if(e.target.id==="swC"){st.c=e.target.value;st.l=st.y=st.f=$("swQ").value="";render()}if(e.target.id==="swL"){st.l=e.target.value==="n"?"":e.target.value;st.y=st.f=$("swQ").value="";render()}if(e.target.id==="swP"){st.part=e.target.value;render()}});
 W.addEventListener("scroll",function(){arrows();if(!NR.matches&&shown<list.length&&W.scrollLeft+W.clientWidth*2>W.scrollWidth)more(60)},{passive:true});
 W.addEventListener("click",function(e){var a=e.target.closest("a[data-yt]");if(a)window.MZShow.play(e,a,a.querySelector("b").textContent)});
 $("swA").addEventListener("click",window.MZShow.go);

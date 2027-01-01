@@ -89,6 +89,36 @@
     e.preventDefault();
     P.openEmbed(a.href, { titleHint: title, anchor: a });
   };
+  /* マイリストへの保存。一覧にある動画は、従来の一覧と同じ行(同じURL)で保存する */
+  var KEEP = {}, CATJ = { m: "マーチング団体等", j: "マーチング団体等", t: "マーチング団体等", x: "スリークロスチーム", o: "海外", p: "POV" }, chs = null, chD = null;
+  function channel(name) {
+    var D = window.__MARCHINZ_DATA;
+    if (chD !== D) { chs = {}; chD = D; D.rows.forEach(function (r) { var n = r["動画配信元"]; if (n && !chs[n]) chs[n] = r["動画配信元URL"]; }); }
+    return chs[name];
+  }
+  function rowOf(r, live) {
+    if (r.raw && !live) return r.raw;
+    var u = live ? "https://www.youtube.com/watch?v=" + r.vid : S.yt(r);
+    return { "分類": CATJ[r.c], "団体/チーム名": live ? "" : r.team, "動画での表示名": live ? "" : r.disp, "配信日": r.date, "大会名": live || r.title, URL: u, "動画配信元": r.src, "動画配信元URL": channel(r.src) || u };
+  }
+  function paint(b) {
+    var on = !!(window.MarchinZVideoMylist && window.MarchinZVideoMylist.hasUrl(b.dataset.sv));
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-label", b.dataset.n + (on ? "は保存済み。別のマイリストにも追加" : "をマイリストに保存"));
+    b.lastChild.textContent = on ? "保存済み" : "保存";
+  }
+  S.saveBtn = function (r, name, live) {
+    var w = rowOf(r, live); KEEP[w.URL] = w;
+    return '<button type="button" class="mz-sv" data-sv="' + S.esc(w.URL) + '" data-n="' + S.esc(name) + '" aria-label="' + S.esc(name) + 'をマイリストに保存"><i class="fa-solid fa-bookmark" aria-hidden="true"></i><span>保存</span></button>';
+  };
+  S.syncSaves = function () { document.querySelectorAll(".mz-sv").forEach(paint); };
+  window.addEventListener("marchinz-mylist-updated", S.syncSaves);
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest(".mz-sv"), M = window.MarchinZVideoMylist;
+    if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    if (M && KEEP[b.dataset.sv]) M.openAddDialog(KEEP[b.dataset.sv]);
+  }, true);
   /* 「/?条件#videos」を、読み込み直さずに開く(app.js は popstate、site-nav.js は hashchange で受け取る) */
   S.go = function (e) {
     var a = e.currentTarget;
