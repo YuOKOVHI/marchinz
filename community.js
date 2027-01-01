@@ -2922,7 +2922,7 @@
     if (!isCommunityHashRoute(raw)) {
       window.MarchinZCommunityComposeDraft?.onLeaveBoard?.();
     }
-    if (!currentUser()?.id && page !== "signup" && page !== "login") {
+    if (!currentUser()?.id && !/^(ugc\/)?(signup|login)\b/.test(raw)) {
       try {
         sessionStorage.removeItem(SS_INTENT_COMMUNITY_COMPOSE);
       } catch {

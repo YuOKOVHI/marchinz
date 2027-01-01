@@ -12920,6 +12920,9 @@ async function countSamples(ns, file, fromSec) {
     try {
       const d = f.contentDocument;
       if (!shown(f, "mz-team") || shown(f, "page-videos") || shown(f, "mz-show-wall")) throw new Error("/?o= で団体ページだけにならない");
+      // 団体ページの公式SNS: データにある物だけ、本物のSNSのURLで出す
+      const sn = Object.values(f.contentWindow.__MZ_SHOWS_EXTRA.sns[o] || {}), sa = [...d.querySelectorAll("#mz-team .sns a")].map(x => x.getAttribute("href"));
+      if (sa.length !== sn.length || sa.some(u => !sn.includes(u) || !/^https:\/\/(www\.)?(instagram|youtube|facebook|x|tiktok)\.com\//.test(u)) || !sn.length && !/未確認/.test(d.querySelector("#mz-team .sns").textContent)) throw new Error("公式SNSがデータと違う: " + sa);
       const n = d.querySelectorAll("#mz-team .pc").length;
       if (n !== want) throw new Error(`団体ページの本数がデータと違う: ${n} / ${want}`);
       d.querySelector('#mz-team [data-act="back"]').click();
@@ -13000,6 +13003,52 @@ async function countSamples(ns, file, fromSec) {
       const cut = box.filter(([, r]) => r.left < W.right - 1 && r.right > W.right + 1).length, big = box.filter(([x, r]) => x.classList.contains("big") && r.right <= W.right + 1).length;
       if (Math.abs(W.right - Q.right) > 1 || cut || big !== 4) throw new Error(`PCの並びがそろっていない: 右端${W.right}/${Q.right} 切れ${cut} 大${big}`);
     } finally { f.remove(); }
+    // トップの動画を押すと、YouTube へ行かずに動画のページが開き、その場で再生。大会と団体を行き来でき、共有したURLで同じ動画が開く
+    f = await open("#top");
+    try {
+      const d = f.contentDocument, w = f.contentWindow, until = async (fn, why) => { for (let i = 0; i < 100; i++) { try { const v = fn(); if (v) return v; } catch {} await new Promise(r => setTimeout(r, 50)); } throw new Error(why); };
+      if (d.querySelector('#swW a[href*="youtube.com"]')) throw new Error("トップの動画が YouTube へ飛ぶ");
+      w.MZShow.evs();
+      const r = w.MZShow.build().rows.find(r => r.k === "v" && r.ev && r.tid && w.MZShow.evs()[r.ev].rows.length > 3 && w.MZShow.build().teams[r.tid].rows.length > 3);
+      d.querySelector("#swQ").value = r.team; d.querySelector("#swQ").dispatchEvent(new Event("input", { bubbles: true }));
+      (await until(() => d.querySelector(`#swW a[href="${w.MZShow.vurl(w.MZShow.mid(r))}"]`), "押す動画が見つからない")).click();
+      const on = () => d.querySelector("#mz-team .al-r.on a")?.getAttribute("href") || "";
+      await until(() => shown(f, "mz-team") && !shown(f, "mz-show-wall") && on().includes(r.vid), "動画のページで、押した動画が選ばれていない");
+      const fr = d.querySelector(".al-p iframe");
+      if (!fr || !fr.src.startsWith("https://www.youtube.com/embed/" + r.vid)) throw new Error("ページの中で再生していない");
+      const tx = d.querySelector(".al-i").textContent;
+      if (!tx.includes(r.team) || !tx.includes(r.ev)) throw new Error("団体名か大会名が無い: " + tx);
+      if (d.querySelector('#mz-team a[href*="youtube.com"]')) throw new Error("動画のページから YouTube へ飛ぶ");
+      if (d.documentElement.scrollWidth > 390) throw new Error("動画のページが横に広がる");
+      d.querySelector('.al-tabs [data-l="o"]').click();
+      if (!on().includes(r.vid) || d.querySelector(".al-p iframe") !== fr) throw new Error("団体の一覧に替えると、選んだ動画か再生が消える");
+      if (![...d.querySelectorAll(".al-h")].length) throw new Error("一覧の見出しが無い");
+      // 続けて再生: 終わったら次の動画。ほかのサイトで再生できない動画は、その時だけ YouTube への道を出す
+      const msg = x => w.dispatchEvent(new w.MessageEvent("message", { data: JSON.stringify(x), origin: "https://www.youtube.com", source: d.querySelector(".al-p iframe").contentWindow }));
+      const hs = [...d.querySelectorAll(".al-r a")].map(x => x.getAttribute("href")), at = hs.indexOf(on());
+      msg({ event: "onStateChange", info: 0 }); await new Promise(r => setTimeout(r, 200));
+      if (on() !== hs[at]) throw new Error("続けて再生がオフなのに次へ進む");
+      msg({ event: "onStateChange", info: 1 }); d.querySelector('[data-act="cont"]').click(); msg({ event: "onStateChange", info: 0 });
+      if (at + 1 < hs.length) await until(() => on() === hs[at + 1], "続けて再生で次の動画へ進まない");
+      d.querySelector('[data-act="cont"]').click(); d.querySelectorAll(".al-r a")[[...d.querySelectorAll(".al-r a")].findIndex(x => x.getAttribute("href") === hs[at])].click();
+      await until(() => on() === hs[at], "一覧から元の動画に戻れない");
+      msg({ event: "onError", info: 150 });
+      if (!d.querySelector(`.al-x a[href*="youtube.com/watch?v=${r.vid}"]`)) throw new Error("サイト内で再生できない動画の案内が出ない");
+      d.querySelector(".al-r.on a").click();
+      if (!d.querySelector(".al-p iframe")) throw new Error("選んでいる動画をもう一度押しても再生しない");
+      let sent = null; Object.defineProperty(w.navigator, "share", { configurable: true, value: x => { sent = x.url; return Promise.resolve(); } });
+      const url = b => { sent = null; b.click(); const u = sent || d.querySelector("dialog.mz-shr[open] p")?.textContent; d.querySelector("dialog.mz-shr[open]")?.close(); return u || ""; };
+      const u1 = url(d.querySelector('.al-i [data-act="share"]')), u2 = url(d.querySelector('[data-act="lshare"]')), u3 = url(d.querySelector(".al-r .al-s"));
+      if (!u1.includes("?m=" + r.vid) || !u2.includes("?o=") || !u3.includes("?m=")) throw new Error("共有するURLが違う: " + [u1, u2, u3]);
+      const g = await open(new URL(u1).search + "#videos");
+      try { if (!shown(g, "mz-team") || !g.contentDocument.querySelector(".al-r.on a")?.getAttribute("href").includes(r.vid)) throw new Error("共有した動画のURLで、その動画が開かない"); } finally { g.remove(); }
+      d.querySelector(".al-i a[data-ev]").click();
+      await until(() => shown(f, "mz-show-wall") && d.querySelector("#swS .sw-now")?.textContent === r.ev, "大会名から大会の動画へ行けない");
+      w.history.back(); await until(() => shown(f, "mz-team") && on().includes(r.vid), "戻るで動画のページに戻らない");
+      // 一覧で選び直した分もう1つ戻ると、トップ
+      w.history.back(); await until(() => shown(f, "mz-team") && on() && !on().includes(r.vid) || at + 1 >= hs.length, "戻るで1つ前の動画に戻らない");
+      w.history.back(); await until(() => shown(f, "mz-show-wall") && !shown(f, "mz-team"), "戻るでトップに戻らない");
+    } finally { f.remove(); }
     f = await open(`?o=${o}&y=2025&c=p#videos`);
     try {
       if (shown(f, "mz-team") || !shown(f, "page-videos")) throw new Error("条件つきの共有URLが従来の一覧で開かない");
@@ -13029,6 +13078,7 @@ async function countSamples(ns, file, fromSec) {
       if (ya.some(x => !x.l.length && x.h)) throw new Error("動画の無い演技に、別の出演の絵が付いている");
       go("#s=" + al.e + "-" + al.id); await wait(() => d.querySelector(".nvp"), "動画の無い演技に NO VIDEO が無い");
       if (d.querySelector(".im") || !d.querySelector(`a[href*="${al.x}"]`)) throw new Error("別の出演の絵が残っている、またはリンクが無い");
+      go("#e=" + mix); await wait(() => d.querySelector('.og a[href="https://www.japan-mba.org/"]'), "大会のページに大会元のURLが無い");
       go("#db=1"); await wait(() => /データベース/.test(d.querySelector("h1")?.textContent) && d.querySelector(".g .k"), "データベースが開かない");
       if (!/294|大会/.test(d.querySelector(".h span").textContent) || parseInt(d.querySelector(".h span").textContent) !== E1.length) throw new Error("データベースに全大会が無い");
       const f0 = files();

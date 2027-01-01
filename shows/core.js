@@ -10,6 +10,8 @@
     return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; });
   };
   S.CATN = { m: "マーチング等", x: "MIX3", o: "海外", p: "POV", j: "日本マーチングバンド協会", t: "団体公式" };
+  /* 大会元(主催者)のサイト */
+  S.ORG = { j: "https://www.japan-mba.org/", m: "https://marching-matsuri.com/", x: "https://marching-matsuri.com/", d: "https://dcjpn.org/ja/", o: "https://www.dci.org/" };
   S.PARTS = ["Color Guard", "Brass", "Percussion", "Trumpet", "Trombone", "Euphonium", "Tuba", "Contra", "Mellophone", "Baritone", "French Horn", "Flugel", "Snare", "Tenor", "Quad", "Bass Drum", "Cymbal", "Marimba", "Vibraphone", "Xylophone", "Timpani", "Drum Set", "Battery", "Drum Major", "Synth", "Rack"];
   S.ready = function () { var d = window.__MARCHINZ_DATA; return !!(d && Array.isArray(d.rows) && d.rows.length); };
   function newest(a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : a.t - b.t || a.i - b.i; }
@@ -81,14 +83,11 @@
   S.fmt = function (d) { return String(d || "").replace(/-/g, "."); };
   S.yt = function (r) { return "https://www.youtube.com/watch?v=" + r.vid + (r.t ? "&t=" + r.t + "s" : ""); };
 
-  /* 動画はサイト内のプレーヤーで開く。別タブ指定(⌘・中ボタン)や、プレーヤーが無い時は普通のリンクのまま */
   function plain(e) { return e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button > 0; }
-  S.play = function (e, a, title) {
-    var P = window.MarchinZYouTubePlayer;
-    if (plain(e) || !P || !P.openEmbed) return;
-    e.preventDefault();
-    P.openEmbed(a.href, { titleHint: title, anchor: a });
-  };
+  S.plain = plain;
+  /* 動画のページ「/?m=動画#videos」。配信の中の1演技は「動画.秒」。l は並べる一覧(e=大会 o=団体) */
+  S.mid = function (r) { return r.vid + (r.k !== "v" || r.t ? "." + r.t : ""); };
+  S.vurl = function (m, l) { return "/?m=" + m + (l ? "&l=" + l : "") + "#videos"; };
   /* マイリストへの保存。一覧にある動画は、従来の一覧と同じ行(同じURL)で保存する */
   var KEEP = {}, CATJ = { m: "マーチング団体等", j: "マーチング団体等", t: "マーチング団体等", x: "スリークロスチーム", o: "海外", p: "POV" }, chs = null, chD = null;
   function channel(name) {

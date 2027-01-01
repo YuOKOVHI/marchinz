@@ -100,6 +100,24 @@ for s in d['shows']:
       'q':{k:1 for k,f in [('p','順位'),('s','スコア'),('w','タイトル'),('m','使用曲'),('b','編曲者'),('g','賞')] if s[f] and not sure(s[f+'_状態'])},
       'f':{k:s[f+'_出典名'] for k,f in [('w','タイトル'),('m','使用曲'),('s','スコア')] if s[f] and s[f+'_出典名']},'h':c[0][1] if c else '','hq':c[0][0] if c else 9,**({'x':alt} if alt else {}),'l':L,'o':tid.get(K(s['団体名']),''),'u':[x[1] for x in us][:5]})
 EV={e['event_id']:{'n':e['大会名'],'c':CN.get(e['大会'],e['大会']),'y':e['シーズン年'],'d':e['開始日'],'d2':e['終了日'],'x':'' if e['状態']=='開催' else {'未開催(予定)':'開催予定'}.get(e['状態'],e['状態']),'v':e['会場'].split(' 全部門')[0].split(' Div.')[0]} for e in d['events']}
+# 大会元(主催者)のページ。出典のうち、主催者のサイトの物だけ
+HOST={'M協会':'japan-mba.org','マーチング祭':'marching-matsuri.com','スリークロス':'marching-matsuri.com','DCJ':'dcjpn.org','DCI':'dci.org'}
+OU={e['event_id']:next((u for u in e['出典'].split() if re.match(r'https?://([\w-]+\.)*'+re.escape(HOST[e['大会']])+'/',u)),'') for e in d['events']}
+for i,u in OU.items():
+    if u:EV[i]['u']=u
+# 団体のSNS。「公式」と出してよいのは、判定が「公式」(団体のページなどからのリンクを確認済み)の物だけ
+SNH={'Instagram':'instagram.com','YouTube':'youtube.com','Facebook':'facebook.com','X':'x.com','TikTok':'tiktok.com'};SNS={};lost=set()
+# 正式なDBの別表記で同じ団体と分かる物だけ
+SNA={'創価大学マーチングバンド部 Pride of SOKA':'創価大学 Pride of SOKA','鎌倉国際文理中学校・高等学校マーチングバンド（旧：鎌倉女子大学中等部・高等部）':'鎌倉女子大学中等部・高等部マーチングバンド'}
+for x in d['sns']:
+    if x['判定']!='公式' or x['媒体'] not in SNH:continue
+    i=tid.get(K(SNA.get(x['団体名'],x['団体名'])))
+    if not i:lost.add(x['団体名']);continue
+    u=re.sub(r'^http:','https:',x['URL'].strip()).replace('//twitter.com/','//x.com/')
+    if 'profile.php?id=' not in u:u=u.split('?')[0]  # 共有用の印を落とす
+    assert re.match(r'https://([\w-]+\.)?'+re.escape(SNH[x['媒体']])+r'/[^\s"<>]+$',u),x
+    SNS.setdefault(i,{}).setdefault(x['媒体'],u)
+print('公式SNS',sum(len(v) for v in SNS.values()),'件',len(SNS),'団体 / サイトの団体と結び付かない',sorted(lost))
 hh=SCHED
 # --- 大会の一覧に出す絵と本数、「ショウ」の並び(年度を読み込む前に要る分だけ、ここで決めておく) ---
 def num(x):
@@ -155,8 +173,13 @@ lo={}
 for i,t,dd in [(r['団体ID'],r['元動画タイトル'] or r['大会名'],r['配信日']) for r in rows]+[(r[3],r[5],r[4]) for r in ER]:
     for y in re.findall(r'(?:19|20)\d\d',nf(t)+' '+str(dd)[:4]):lo[i]=min(lo.get(i,'9999'),y)
 Y={k:x for k,x in Y.items() if k.split('|')[1]>=str(int(lo.get(k.split('|')[0],'9999'))-1)}
-X={'rows':ER,'gone':json.load(open(R+'shows/exclude-videos.json',encoding='utf-8'))['gone'],
-   'ev':{'e':[[e['大会名'],e['シーズン年'],e['開始日']] for e in d['events']],'v':{k:min(x) for k,x in sorted(ve.items()) if len(x)==1}},
+# 動画のページから、その演技の得点・順位・使用曲へ行くための対応(1つに決まる動画だけ)
+vs=C.defaultdict(set)
+for s in out:
+    for x in s['l']:
+        if x[2]!=3:vs[x[0]+('@%d'%x[1] if x[1] else '')].add(s['e']+'-'+s['id'])
+X={'sns':SNS,'rows':ER,'gone':json.load(open(R+'shows/exclude-videos.json',encoding='utf-8'))['gone'],
+   'ev':{'s':{k:min(x) for k,x in sorted(vs.items()) if len(x)==1},'e':[[e['大会名'],e['シーズン年'],e['開始日'],OU[e['event_id']]] for e in d['events']],'v':{k:min(x) for k,x in sorted(ve.items()) if len(x)==1}},
    'show':{'y':Y,'f':{k:' / '.join(sorted(SRC[k,x])) for k,x in Y.items() if '' not in SRC[k,x]},'v':dict(sorted(vt.items())),'q':{k:1 for k,x in list(Y.items())+sorted(vt.items()) if (k,x) not in good}}}
 def put(name,var,val,page):
     js='/* scripts/build_shows.py が作る。手で直さない */\nwindow.'+var+'='+dump(val)+';\n'
