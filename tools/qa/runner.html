@@ -13062,7 +13062,7 @@ async function countSamples(ns, file, fromSec) {
       await wait(() => f.contentDocument.querySelector(".rail .k") && f.contentDocument.querySelector(".g .k"), "一覧が出ない");
       const d = f.contentDocument, w = f.contentWindow, files = () => w.performance.getEntriesByType("resource").filter(r => /\/y\/\d{4}\.json/.test(r.name)).length;
       if (files() !== 0) throw new Error("開いただけで演技データを読んでいる: " + files());
-      if (!/機械でのデータ取得は厳禁/.test(d.querySelector("footer").textContent)) throw new Error("取得厳禁の文が無い");
+      if (!/機械によるデータの取得を禁じます。/.test(d.querySelector("footer").textContent)) throw new Error("取得厳禁の文が無い");
       const go = h => { w.location.hash = h; };
       // ショウ動画は動画のある演技だけ。データベースは全部で、動画の無い枠に NO VIDEO と出す
       const DBj = w.DB, E1 = Object.entries(DBj.e), nv = x => w.getComputedStyle(x, "::before").content;
