@@ -1839,6 +1839,18 @@
           "https://i.ytimg.com/vi/FtTemnH-jFA/hqdefault.jpg",
         ],
       },
+      {
+        name: "青森マーチングバンドJAWAMEGU",
+        url: "https://www.youtube.com/@青森マーチングバンドJAWAMEGU",
+        category: "一般",
+        logo: "https://yt3.googleusercontent.com/TpAnEJ2gpxjvWQJ9lLdxtKi3uAJBNyqWe0mtJNd8ePe7c_QA-3IrqFqeO_QnEyxJ1DWZvcVF=s900-c-k-c0x00ffffff-no-rj",
+        thumbnails: [
+          "https://i.ytimg.com/vi/68woRgK2gNo/hqdefault.jpg",
+          "https://i.ytimg.com/vi/8bsNeTj1vYI/hqdefault.jpg",
+          "https://i.ytimg.com/vi/s80Ztbgw62w/hqdefault.jpg",
+          "https://i.ytimg.com/vi/KZktuZX-GZg/hqdefault.jpg",
+        ],
+      },
     ];
     // ★名簿(channels)に人が手で書いた recommended は、実行時にCSVで
     //   channels を丸ごと差し替えても失われないよう、ここで不変の控えを
