@@ -158,6 +158,13 @@ HI=C.defaultdict(dict)
 for s in out:
     if s['w']:HI[s['t']+{'スリークロス':'|x','DCI':'|d'}.get(EV[s['e']]['c'],'')].setdefault(EV[s['e']]['y'],[s['e']+'-'+s['id'],s['w']])
 HI={k:[[y]+v[y] for y in sorted(v,reverse=True)] for k,v in HI.items() if len(v)>1}
+# 団体の一覧: [団体名, 団体ページのID(ショウ動画がある団体だけ), 大会の種類ごとの演技の数, POVを含む時の数(違う時だけ)]
+SRV=['日本マーチングバンド協会','マーチング祭','DCJ','スリークロス','DCI'];OWN=set(tid.values());TL={}
+for s in out:
+    if not(s['l'] or 'pl' in s):continue
+    c=EV[s['e']]['c'];x=TL.setdefault((s['t'],c=='DCI' and K(s['t']) in MIX),[s['t'],'',[0]*5,[0]*5]);x[1]=x[1] or (s['o'] if s['o'] in OWN else '')
+    x[3][SRV.index(c)]+=1;x[2][SRV.index(c)]+=bool(s['l'])
+TL=[x if x[2]!=x[3] else x[:3] for x in sorted(TL.values(),key=lambda x:(-sum(x[2]),x[0]))]
 YF=C.defaultdict(list)
 for s in out:YF[EV[s['e']]['y']].append(s)
 def save(name,val):
@@ -165,7 +172,7 @@ def save(name,val):
 os.makedirs(R+'shows/y',exist_ok=True)
 for f in os.listdir(R+'shows/y'):
     if f[:-5] not in YF:os.remove(R+'shows/y/'+f)
-DBj={'n':len(out),'tn':len({s['t'] for s in out}),'vn':sum(bool(s['l']) for s in out),'vt':len({s['t'] for s in out if s['l']}),'vnp':sum(bool(s['l'] or 'pl' in s) for s in out),'vtp':len({s['t'] for s in out if s['l'] or 'pl' in s}),'e':EV,'h':hh,'p':{k:v[0] for k,v in PK.items()},'yv':{y:save('y/'+y+'.json',YF[y]) for y in sorted(YF,reverse=True)},'hv':save('hist.json',HI)}
+DBj={'n':len(out),'tn':len({s['t'] for s in out}),'vn':sum(bool(s['l']) for s in out),'vt':sum(any(x[2]) for x in TL),'tl':TL,'vnp':sum(bool(s['l'] or 'pl' in s) for s in out),'vtp':len(TL),'e':EV,'h':hh,'p':{k:v[0] for k,v in PK.items()},'yv':{y:save('y/'+y+'.json',YF[y]) for y in sorted(YF,reverse=True)},'hv':save('hist.json',HI)}
 
 # ---------- トップと団体ページ用 ----------
 def clean(t):

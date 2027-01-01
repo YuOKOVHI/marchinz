@@ -61,6 +61,7 @@ main:not(.op) .tb,main:not(.op) .ps{display:none}.f.tb{display:grid;grid-templat
 /* 押せる所: 面のある行と、黄色の矢印。ただの文字には付けない。確認中の値は、リンクに見える下線でなく印で示す(演技のページ) */
 .dt .go li{padding:4px 0;border:0}.dt .go a{min-height:52px;padding:9px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card);font-weight:600}.dt .go a>div{flex:1;min-width:0}.dt .go small{font-weight:400}.dt .go a::after,.r::after{content:"";flex:none;width:8px;height:8px;border:solid var(--acc);border-width:2px 2px 0 0;transform:rotate(45deg)}
 .dt .pl a::before{content:"";flex:none;width:28px;height:28px;border-radius:50%;background:var(--acc) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%230f2138'%3E%3Cpath d='M8 5v14l11-7z'/%3E%3C/svg%3E") center/16px no-repeat}.dt .pl a::after{display:none}
+.tl{display:grid;grid-template-columns:1fr 1fr;gap:8px}.tl a{display:flex;align-items:center;gap:8px;min-height:56px;padding:9px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card)}.tl b{flex:1;min-width:0;font-size:13px;line-height:1.4;font-weight:700;overflow-wrap:anywhere}.tl small{flex:none;font-size:11px;color:var(--ink2)}.tl a::after{content:"";flex:none;width:7px;height:7px;border:solid var(--acc);border-width:2px 2px 0 0;transform:rotate(45deg)}@media(max-width:899px){.tl a{flex-wrap:wrap;position:relative;padding-right:28px;gap:0}.tl b{flex:0 0 100%}.tl a::after{position:absolute;right:13px;top:50%;margin-top:-4px}}@media(min-width:900px){.tl{grid-template-columns:repeat(4,1fr);gap:10px}.tl b{font-size:14px}}@media(hover:hover){.tl a:hover{background:var(--tint);border-color:var(--acc)}}
 .r{position:relative;padding-right:20px}.r::after{position:absolute;right:4px;top:50%;margin-top:-4px}
 .dt .mt .c,.dt .tm .c{min-height:44px;margin:4px 0 6px;color:#fff;white-space:normal;font-size:14px}.dt .c::after{content:"";flex:none;width:7px;height:7px;border:solid var(--acc);border-width:2px 2px 0 0;transform:rotate(45deg);margin-left:4px}.dt .c{border-color:var(--line);background:var(--card);min-height:44px}
 .dt h2{display:table;padding:3px 12px;border-radius:6px;background:var(--acc);color:var(--acc-ink);line-height:1.5;margin:30px 0 10px}.dt .w{text-decoration:none}.dt .w::after{content:"確認中";display:inline-block;margin-left:6px;padding:1px 7px;border-radius:99px;background:rgba(255,255,255,.14);color:#c6d2e2;font:600 10px/1.6 var(--font);vertical-align:middle;white-space:nowrap}
@@ -70,7 +71,7 @@ main:not(.op) .tb,main:not(.op) .ps{display:none}.f.tb{display:grid;grid-templat
 <main id="app"></main>
 <footer>機械によるデータの取得を禁じます。</footer>
 <noscript>このページの表示にはJavaScriptが必要です。</noscript>
-<script src="db.js?v=8a5d691a8b"></script>
+<script src="db.js?v=2bd812de45"></script>
 <script>
 (function(){"use strict";
 var A=document.getElementById("app"),D=DB,S=[],E=Object.assign(Object.create(null),D.e),Q=null,lim=60,T0=document.title;
@@ -125,8 +126,17 @@ function list(o){
  if(o.db)pick=[];else if(!o.y)pick=null;else ev.forEach(function(e){e.r.slice().sort(ord).forEach(function(s){if(s.l.length&&s.w&&s.h&&s.hq<3&&!sn[s.t]&&!sn[s.h]){sn[s.t]=sn[s.h]=1;pick.push(s)}})});
  function cat(c){return pick?pick.filter(function(s){return s.ev.c===c}):(D.p[c]||[]).map(function(a){return{i:a[0],t:a[1],w:a[2],h:a[3],q:{w:a[4]},ev:E[a[0].slice(0,-9)]}})}
  if(o.c)pick=cat(o.c);else{var by=SR.map(cat),mix=[];for(var i=0;mix.length<16&&i<16;i++)by.forEach(function(a){if(a[i])mix.push(a[i])});pick=mix}
- return(pick.length?'<div class="h"><h2>ショウ</h2><span>新しい大会から</span></div><div class="rail">'+pick.slice(0,16).map(function(s){return'<a class="k" href="'+U({s:s.i})+'">'+th(s,1)+"<span><em>"+esc(s.t)+"</em><b>"+wv(s.w,s.q.w)+"</b><i>"+esc(s.ev.n)+"</i></span></a>"}).join("")+"</div>":"")+
+ return(pick.length?'<div class="h"><h2>ショウ</h2><span>新しい大会から</span></div><div class="rail">'+pick.slice(0,16).map(function(s){return'<a class="k" href="'+U({s:s.i})+'">'+th(s,1)+"<span><em>"+esc(s.t)+"</em><b>"+wv(s.w,s.q.w)+"</b><i>"+esc(s.ev.n)+"</i></span></a>"}).join("")+"</div>":"")+(o.db?"":teams(o))+
  '<div class="h"><h2>大会</h2><span>'+ev.length+'大会</span></div><div class="g">'+ev.slice(0,lim).map(function(e){var s=e.h?{h:e.h}:PVN&&e.hp?{h:e.hp}:"";return'<a class="k'+(s||!e.k?"":" nv")+'" href="'+U({e:e.id,v:o.db?"":1})+'">'+(s?th(s,1):"")+"<span><em>"+(day(e.d)||e.y+"年度 ・ 開催日は未確認")+"</em><b>"+esc(e.n)+"</b><i>"+(!o.db?"動画 "+M(e)+"演技":e.k?e.k+(e.z?"演技(分かっている団体だけ)":"演技"):e.x||"結果は未登録")+(e.v?" ・ "+esc(e.v):"")+"</i></span></a>"}).join("")+"</div>"+(ev.length>lim?'<button class="c mr" id="mr">もっと見る</button>':"")+dbl(o)+note()}
+/* 団体の一覧。国内の団体を先に、動画の多い順(DCIは予選・準決勝・決勝を別々に数えるので、混ぜると上を占める)。押すと団体ページ、ページの無い団体はその団体の演技へ */
+var tAll=false;
+function teams(o){
+ var i=SR.indexOf(o.c),m={},a;
+ if(o.y){S.forEach(function(s){if(s.l.length&&ok(s.ev,o)){var k=s.t+hk(s.ev);(m[k]=m[k]||[s.t,"",0,1])[2]++;if(s.ev.c!=="DCI")m[k][3]=0;D.tl.forEach(function(x){if(x[0]===s.t&&(!x[1]||x[1]===s.o))m[k][1]=x[1]})}});a=Object.keys(m).map(function(k){return m[k]})}
+ else a=D.tl.map(function(x){var n=PVN&&x[3]||x[2];return[x[0],x[1],i<0?n.reduce(function(p,q){return p+q},0):n[i],n[0]+n[1]+n[2]+n[3]?0:1]}).filter(function(x){return x[2]});
+ a.sort(function(x,y){return x[3]-y[3]||y[2]-x[2]||(x[0]<y[0]?-1:1)});if(!a.length)return"";
+ var n=tAll?a.length:matchMedia("(max-width:899px)").matches?10:20;
+ return'<div class="h"><h2>団体</h2><span>'+a.length.toLocaleString()+'団体 ・ 国内から、動画の多い順</span></div><div class="tl">'+a.slice(0,n).map(function(x){return'<a href="'+(x[1]?"/?o="+encodeURIComponent(x[1])+"#videos":esc(U({q:x[0],c:o.c,y:o.y})))+'"><b>'+esc(x[0])+"</b><small>"+x[2].toLocaleString()+"演技</small></a>"}).join("")+"</div>"+(a.length>n?'<button class="c mr" id="ta">すべての団体を見る('+a.length.toLocaleString()+")</button>":"")}
 /* 動画の無い演技も探せる所への案内(ショウ動画の側だけ) */
 function dbl(o){return o.db?"":'<p class="dbl"><a class="c o" href="'+esc(U({db:1,q:o.q,c:o.c,y:o.y}))+'">動画の無い演技も見る ›</a></p>'}
 function note(one){return'<p class="nt">'+(one?"「確認中」の印がある値は、まだ確かめられていません。":'<span class="w">点線の値</span>は確認中です。')+'得点は大会ごとに採点のしかたが違うため、別の大会どうしでは比べられません。出典が wiki・DCX・dci-archive の値は、公式の資料では確かめられていません。</p>'}
@@ -201,6 +211,7 @@ A.addEventListener("click",function(e){var fb=e.target.closest("#fb");if(fb){fb.
  if(e.target.closest("[data-sh]"))return share();
  var pv=e.target.closest("a[data-p]");if(pv&&!(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)){e.preventDefault();inline(pv);return}
  if(e.target.closest("[data-b]")){if(history.state&&history.state.mzIn)history.back();else location.hash=""}
+ if(e.target.id==="ta"){tAll=true;relist();return}
  if(e.target.id==="mr"){lim+=60;var o=read(),y=scrollY;document.getElementById("l").innerHTML=o.tab==="h"?hl(o):list(o);scrollTo(0,y)}
  if(e.target.closest('a[href^="#"]')){inn++;pop=false;sc[cur]=scrollY}});
 addEventListener("popstate",function(){pop=true;if(DG&&DG.open)DG.close()});

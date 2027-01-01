@@ -91,15 +91,15 @@ function render(){
  var m=st.m,In=st.e||st.o;list=find(st);shown=0;W.innerHTML="";W.scrollLeft=0;
  $("swQ").placeholder=PH[m];$("swQ").setAttribute("aria-label",PH[m]);
  var ys=m==="event"?evs:m==="pov"?pov:vids;
- $("swF").innerHTML=btn('data-m="all"',"すべて",null,m==="all")+btn('data-m="event"',"大会",null,m==="event")+btn('data-m="team"',"団体",null,m==="team")+btn('data-m="pov"',"POV",null,m==="pov")+
+ $("swF").innerHTML=btn('data-m="all"',"すべて",null,m==="all")+btn('data-m="team"',"団体",null,m==="team")+btn('data-m="event"',"大会",null,m==="event")+btn('data-m="pov"',"POV",null,m==="pov")+
   (In?"":opts("swY","年",Object.keys(ys.reduce(function(a,v){a[v.y]=1;return a},{})).sort().reverse(),st.y,NR.matches?"すべての年":""));
  var h="";
  if(In)h='<button type="button" class="sw-c is-b" data-back="1"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i><span>'+(m==="event"?"大会の一覧へ":m==="team"?"団体の一覧へ":"戻る")+'</span></button>'+(st.e?'<strong class="sw-now">'+esc(st.e)+"</strong>":'<a class="sw-now" href="/?o='+encodeURIComponent(st.o)+'#videos">'+esc(MZ.teams[st.o].name)+"&nbsp;›</a>")+'<button type="button" class="sw-c is-sh" data-sh="1"><i class="fa-solid fa-arrow-up-from-bracket" aria-hidden="true"></i>共有</button>';
  else if(NR.matches&&m==="event")h=opts("swC","大会の種類",G.filter(function(g){return evs.some(function(e){return e.g===g[0]})}),st.c,"すべての大会");
  else if(m==="event")h=G.filter(function(g){return evs.some(function(e){return e.g===g[0]})}).map(function(g){return btn('data-c="'+g[0]+'"',g[1],evs.filter(function(e){return e.g===g[0]}).length,st.c===g[0])}).join("");
  else if(m==="pov")h=opts("swP","楽器",window.MZShow.PARTS,st.part);
- else{if(st.f&&m==="all")h=evs.filter(function(e){return hit(e.n,st.f)}).slice(0,NR.matches?2:4).map(function(e){return btn('data-e="'+esc(e.id)+'"',e.id,e.rows.length,null,"fa-trophy")}).join("");
-  h+=(st.f?MZ.teamList.filter(function(t){return hit(t.n,st.f)}).slice(0,NR.matches?4:8):TM.map(function(n){return MZ.teamList.filter(function(t){return t.name===n})[0]}).filter(Boolean)).map(tchip).join("")}
+ else{var h2="";if(st.f&&m==="all")h2=evs.filter(function(e){return hit(e.n,st.f)}).slice(0,NR.matches?2:4).map(function(e){return btn('data-e="'+esc(e.id)+'"',e.id,e.rows.length,null,"fa-trophy")}).join("");
+  h=(st.f?MZ.teamList.filter(function(t){return hit(t.n,st.f)}).slice(0,NR.matches?4:8):TM.map(function(n){return MZ.teamList.filter(function(t){return t.name===n})[0]}).filter(Boolean)).map(tchip).join("")+h2}
  $("swV").innerHTML=m==="event"||m==="team"||In?window.MZShow.pvBox():"";$("swS").innerHTML=h;$("swS").classList.toggle("fx",!In&&!st.f);$("swS").classList.toggle("in",!!In);$("swB").firstChild.textContent=In?"絞り込む":[st.c?GN[st.c]:{event:"大会",team:"団体",pov:"POV"}[m],st.y,st.part].filter(Boolean).join("・")||"絞り込む";$("swS").classList.toggle("sg",!In&&!st.f&&(m==="all"||m==="team"));$("swS").scrollLeft=0;
  $("swN").textContent=list.length.toLocaleString();$("swU").textContent=In||(m==="all"&&st.f)?"件":UN[m];$("swX").hidden=!st.f;
  $("swM").textContent=In||st.f&&m==="all"||m==="pov"||st.y&&m==="all"?"新しい順":m==="event"?"大会を押すと、その動画が並びます":m==="team"?"動画の多い順 ・ 団体を押すと、その動画が並びます":"各分類の新しい動画から";

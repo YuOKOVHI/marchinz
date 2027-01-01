@@ -13250,6 +13250,19 @@ async function countSamples(ns, file, fromSec) {
       d.querySelector("[data-pv]").click(); if (n() !== pe.pl.length || !/POV/.test(d.querySelector("#app .d3").textContent)) throw new Error("データベースで押してもPOVが出ない: " + n());
       d.querySelector("[data-pv]").click(); if (n()) throw new Error("データベースで外してもPOVが残る");
     } finally { f.remove(); }
+    /* ショウ動画一覧: 団体の一覧が大会より先。「すべて」で全部出て、年度を選ぶとその年の団体だけ。押せる行は44px以上 */
+    f = await open("shows/index.html", d => d.querySelector("#app .tl a"));
+    try {
+      const d = f.contentDocument, w = f.contentWindow, hs = [...d.querySelectorAll("#app .h h2")].map(x => x.textContent), cnt = () => d.querySelectorAll("#app .tl a").length;
+      if (hs.indexOf("団体") < 0 || hs.indexOf("団体") > hs.indexOf("大会")) throw new Error("団体が大会より先に無い: " + hs);
+      if ([...d.querySelectorAll("#app .tl a")].some(x => x.getBoundingClientRect().height < 44)) throw new Error("団体の行が44px未満");
+      d.querySelector("#ta").click();
+      const keys = new Set(all.filter(s => s.l.length).map(s => s.t + (s.t === "GENESIS" && /^dci-/.test(s.e) ? "|d" : "")));
+      if (cnt() !== keys.size) throw new Error(`団体の一覧の数がデータと違う: ${cnt()} / ${keys.size}`);
+      w.location.hash = "#y=2026"; for (let i = 0; i < 100 && !(cnt() && cnt() < keys.size); i++) await nap(50);
+      const y = new Set(all.filter(s => s.l.length && /-2026-/.test(s.e)).map(s => s.t + (s.t === "GENESIS" && /^dci-/.test(s.e) ? "|d" : "")));
+      if (cnt() !== y.size) throw new Error(`2026年度の団体の数が違う: ${cnt()} / ${y.size}`);
+    } finally { f.remove(); }
     /* GENESIS: 国内とDCIの歴代のショウが、互いに混ざらない */
     const hist = await js("shows/hist.json");
     for (const dci of [false, true]) {
