@@ -12983,6 +12983,13 @@ async function countSamples(ns, file, fromSec) {
       if (!sent?.url || sent.name !== ev) throw new Error("共有する大会が違う: " + JSON.stringify(sent));
       const g = await open(new URL(sent.url).search + "#top");
       try { if (g.contentDocument.querySelector("#swS .sw-now")?.textContent !== ev) throw new Error("共有した大会のURLで、その大会が開かない"); } finally { g.remove(); }
+      // 「団体」は名前の一覧。ボタンで全部出て、押すとその団体の動画になる
+      d.querySelector('#swF [data-m="team"]').click();
+      const all = +d.querySelector("#swN").textContent.replace(/,/g, ""), cnt = () => d.querySelectorAll("#swW .sw-n").length, n0 = cnt();
+      d.querySelector("#swMore").click();
+      if (n0 !== 40 || cnt() !== all || d.querySelector("#swW .sw-t")) throw new Error(`団体が一覧にならない: ${n0} → ${cnt()} / ${all}`);
+      const t0 = d.querySelector("#swW .sw-n"), nm = t0.querySelector("b").textContent; t0.click();
+      if (d.querySelector("#swS .sw-now")?.textContent !== nm || !d.querySelector("#swW .sw-t")) throw new Error("一覧の団体を押しても動画が並ばない");
       // PC: 横の端が検索欄とそろい、途中で切れるカードが無く、大きい枠が4つ見える
       f.style.width = "1280px"; d.querySelector('#swF [data-m="all"]').click();
       await new Promise(r => setTimeout(r, 500));
@@ -12996,9 +13003,33 @@ async function countSamples(ns, file, fromSec) {
       if (shown(f, "mz-team") || !shown(f, "page-videos")) throw new Error("条件つきの共有URLが従来の一覧で開かない");
     } finally { f.remove(); }
   });
+  await test("★実画面操作: ショウ動画一覧は年度ごとに読み、昔の大会の注記・出典の名前・取得厳禁の文を出す", async () => {
+    const f = document.createElement("iframe"); f.style.cssText = "position:fixed;left:-9999px;top:0;width:390px;height:844px;border:0";
+    const wait = async (fn, why) => { for (let i = 0; i < 160; i++) { try { const v = fn(); if (v) return v; } catch {} await new Promise(r => setTimeout(r, 50)); } throw new Error(why); };
+    f.src = "../../shows/index.html"; document.body.appendChild(f);
+    try {
+      await wait(() => f.contentDocument.querySelector(".rail .k") && f.contentDocument.querySelector(".g .k"), "一覧が出ない");
+      const d = f.contentDocument, w = f.contentWindow, files = () => w.performance.getEntriesByType("resource").filter(r => /\/y\/\d{4}\.json/.test(r.name)).length;
+      if (files() !== 0) throw new Error("開いただけで演技データを読んでいる: " + files());
+      if (!/機械でのデータ取得は厳禁/.test(d.querySelector("footer").textContent)) throw new Error("取得厳禁の文が無い");
+      const go = h => { w.location.hash = h; };
+      go("#e=jmba-1985-01"); await wait(() => d.querySelector(".r"), "1985年度の大会が開かない");
+      if (!/分かっている団体だけ/.test(d.querySelector("#app").textContent)) throw new Error("昔の全国大会に「分かっている団体だけ」が無い");
+      if (files() !== 1) throw new Error("1つの大会を開くのに年度ファイルを " + files() + " 個読んだ");
+      const s = await (await fetch("../../shows/y/1985.json")).json(), m = s.find(x => x.f.s === "dci-archive");
+      go("#s=" + m.e + "-" + m.id); await wait(() => /得点の出典: dci-archive/.test(d.querySelector("#app").textContent), "得点の出典の名前が無い");
+      go("#e=jmba-1969-01"); await wait(() => /開催日は未確認/.test(d.querySelector("#app").textContent), "開催日が空の大会に「未確認」が無い");
+      go("#e=dci-1999-02"); await wait(() => d.querySelector(".r"), "DCI 1999が開かない");
+      const rs = [...d.querySelectorAll(".f .c")].map(x => x.firstChild.textContent.trim());
+      if (rs.join() !== ["決勝", "部門決勝", "準決勝", "準々決勝", "アソシエイト決勝", "予選"].filter(r => rs.includes(r)).join() || rs.length < 2) throw new Error("ラウンドの並びが違う: " + rs);
+      go("#q=" + encodeURIComponent("1972 Argonne Rebels")); await wait(() => [...d.querySelectorAll(".r b")].some(x => /Argonne Rebels/.test(x.textContent)), "いちばん古い年まで探せない");
+    } finally { f.remove(); }
+  });
   await test("実配信ファイル: ショウデータベースに二次情報のURLと未確認の内輪の言葉が混ざらない", async () => {
-    const src = await Promise.all(["db.js", "extra.js"].map(async n => { const r = await fetch("../../shows/" + n, { cache: "no-store" }); if (!r.ok) throw new Error(n + " が無い"); return r.text(); }));
-    const bad = /marching-library|marching-navi|maido-march|wikipedia|判断待ち/i.exec(src.join(""));
+    const ys = Object.keys(JSON.parse(/window\.DB=(.*);\n/.exec(await (await fetch("../../shows/db.js", { cache: "no-store" })).text())[1]).yv);
+    if (ys.length < 50) throw new Error("年度ごとの演技データが足りない: " + ys.length);
+    const src = await Promise.all(["db.js", "extra.js", "hist.json"].concat(ys.map(y => `y/${y}.json`)).map(async n => { const r = await fetch("../../shows/" + n, { cache: "no-store" }); if (!r.ok) throw new Error(n + " が無い"); return r.text(); }));
+    const bad = /marching.?library|marching-navi|maido-march|wikipedia|判断待ち/i.exec(src.join("") + await (await fetch("../../shows/index.html", { cache: "no-store" })).text());
     if (bad) throw new Error("公開しない情報が入っている: " + bad[0]);
     const site = await (await fetch("../../sitemap.xml", { cache: "no-store" })).text();
     if (!site.includes("https://marchinz.netlify.app/shows/")) throw new Error("sitemap に /shows/ が無い");

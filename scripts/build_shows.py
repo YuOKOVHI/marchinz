@@ -3,7 +3,7 @@
 
     python3 scripts/build_shows.py [DBのoutフォルダ]
 
-出力: shows/db.js(/shows/ 用)、shows/extra.js(トップと団体ページ用)、shows/index.html の db.js?v=
+出力: shows/db.js(/shows/ の目次)、shows/y/<年度>.json(演技。開いた年だけ読む)、shows/hist.json(歴代のショウ)、shows/extra.js(トップと団体ページ用)、shows/index.html の db.js?v=
 DBが更新されたら、これを実行してコミットする。元DBの誤りはここで直さず、DB側を直す。
 """
 import collections as C
@@ -93,12 +93,39 @@ for s in d['shows']:
         h=re.sub(r'^https?://(www\.)?','',u.split('#')[0])
         if not NG.search(u) and re.match(r'https?://[^\s"<>]+$',u) and h not in [x[0] for x in us]:us.append((h,u))
     assert s['show_id'].startswith(s['event_id']+'-') and '||' not in ''.join(songs)+tt,sid
-    out.append({'id':sid[len(s['event_id'])+1:],'t':nf(s['団体名']).strip(),'a':s['別表記'],'e':s['event_id'],'d':s['開催日'],'r':s['ラウンド'],'v':'' if s['部門']=='未確認' else s['部門'],'p':s['順位'],'s':s['スコア'],'g':g,'z':z,'w':tt,'m':songs,'b':s['編曲者'],
+    out.append({'id':sid[len(s['event_id'])+1:],'t':nf(s['団体名']).strip(),'a':s['別表記'],'e':s['event_id'],'d':s['開催日'],'r':s['ラウンド'],'v':'' if s['部門'] in('未確認','(資料に部門名なし)') else s['部門'],'p':s['順位'],'s':s['スコア'],'g':g,'z':z,'w':tt,'m':songs,'b':s['編曲者'],
       'q':{k:1 for k,f in [('p','順位'),('s','スコア'),('w','タイトル'),('m','使用曲'),('b','編曲者'),('g','賞')] if s[f] and not sure(s[f+'_状態'])},
       'f':{k:s[f+'_出典名'] for k,f in [('w','タイトル'),('m','使用曲'),('s','スコア')] if s[f] and s[f+'_出典名']},'h':c[0][1] if c else '','hq':c[0][0] if c else 9,'l':L,'o':tid.get(K(s['団体名']),''),'u':[x[1] for x in us][:5]})
 EV={e['event_id']:{'n':e['大会名'],'c':CN.get(e['大会'],e['大会']),'y':e['シーズン年'],'d':e['開始日'],'d2':e['終了日'],'x':'' if e['状態']=='開催' else {'未開催(予定)':'開催予定'}.get(e['状態'],e['状態']),'v':e['会場'].split(' 全部門')[0].split(' Div.')[0]} for e in d['events']}
 hh=SCHED
-DBj={'s':out,'e':EV,'h':hh,'tn':len({s['t'] for s in out})}
+# --- 大会の一覧に出す絵と本数、「ショウ」の並び(年度を読み込む前に要る分だけ、ここで決めておく) ---
+def num(x):
+    m=re.match(r'\d+(?:\.\d+)?',x or '');return float(m[0]) if m else None
+od=lambda s:(num(s['p']) or 999,-(num(s['s']) or 0),s['t'])
+BE=C.defaultdict(list)
+for s in out:BE[s['e']].append(s)
+PK={}
+for i in sorted(EV,key=lambda i:EV[i]['d'] or EV[i]['y'],reverse=True):
+    e=EV[i];l=sorted(BE[i],key=od);e['k']=len(l)
+    h=[s for s in l if s['h'] and s['hq']<3] or [s for s in l if s['h'] and s['hq']!=3];e['h']=h[0]['h'] if h else ''
+    # 出場した全団体の結果が公式に残っていない大会。「分かっている団体だけ」と書く
+    if l and (e['c']=='日本マーチングバンド協会' and e['y']<='1998' or 'DCJ CHAMPIONSHIP FINAL' in e['n'] and e['y'] in('1997','2003','2005','2007')):e['z']=1
+    p,seen=PK.setdefault(e['c'],([],set()))
+    for s in l:
+        if s['w'] and s['h'] and s['hq']<3 and s['t'] not in seen and s['h'] not in seen and len(p)<16:
+            seen|={s['t'],s['h']};p.append([i+'-'+s['id'],s['t'],s['w'],s['h'],1 if s['q'].get('w') else 0,s['f'].get('w','')])
+HI=C.defaultdict(dict)
+for s in out:
+    if s['w']:HI[s['t']+('|x' if EV[s['e']]['c']=='スリークロス' else '')].setdefault(EV[s['e']]['y'],[s['e']+'-'+s['id'],s['w']])
+HI={k:[[y]+v[y] for y in sorted(v,reverse=True)] for k,v in HI.items() if len(v)>1}
+YF=C.defaultdict(list)
+for s in out:YF[EV[s['e']]['y']].append(s)
+def save(name,val):
+    b=dump(val).encode();open(R+'shows/'+name,'wb').write(b);return hashlib.md5(b).hexdigest()[:8]
+os.makedirs(R+'shows/y',exist_ok=True)
+for f in os.listdir(R+'shows/y'):
+    if f[:-5] not in YF:os.remove(R+'shows/y/'+f)
+DBj={'n':len(out),'tn':len({s['t'] for s in out}),'e':EV,'h':hh,'p':{k:v[0] for k,v in PK.items()},'yv':{y:save('y/'+y+'.json',YF[y]) for y in sorted(YF,reverse=True)},'hv':save('hist.json',HI)}
 
 # ---------- トップと団体ページ用 ----------
 def clean(t):
@@ -120,6 +147,11 @@ EI={e['event_id']:i for i,e in enumerate(d['events'])};ve={}
 for v in d['videos']:
     # 「同じ年の作品。この大会の映像かは未確認」の動画は、その大会の映像として扱わない
     if v['show_id'] in S0 and '同じ年の作品' not in v.get('出どころ',''):ve.setdefault(v['動画'][3:],set()).add(EI[S0[v['show_id']]['event_id']])
+# サイトに動画が無い昔の年の題名は、トップと団体ページでは使わない
+lo={}
+for i,t,dd in [(r['団体ID'],r['元動画タイトル'] or r['大会名'],r['配信日']) for r in rows]+[(r[3],r[5],r[4]) for r in ER]:
+    for y in re.findall(r'(?:19|20)\d\d',nf(t)+' '+str(dd)[:4]):lo[i]=min(lo.get(i,'9999'),y)
+Y={k:x for k,x in Y.items() if k.split('|')[1]>=str(int(lo.get(k.split('|')[0],'9999'))-1)}
 X={'rows':ER,'gone':json.load(open(R+'shows/exclude-videos.json',encoding='utf-8'))['gone'],
    'ev':{'e':[[e['大会名'],e['シーズン年'],e['開始日']] for e in d['events']],'v':{k:min(x) for k,x in sorted(ve.items()) if len(x)==1}},
    'sch':[{'l':'r' if x['c']=='協会 地方' else 'k',**{k:x[k] for k in 'ansdwv'}} for x in sorted(hh,key=lambda x:x['d'],reverse=True) if x['c'] in('協会 地方','協会 都道府県')],
@@ -131,7 +163,8 @@ def put(name,var,val,page):
     if h2!=h:open(R+page,'w',encoding='utf-8').write(h2)
     print(name,len(js.encode())//1024,'KB')
 put('db.js','DB',DBj,'shows/index.html');put('extra.js','__MZ_SHOWS_EXTRA',X,'index.html')
-bad=re.compile('marching-library|marching-navi|maido-march|wikipedia|判断待ち',re.I);assert not bad.search(dump(DBj)+dump(X))
+bad=re.compile('marching.?library|marching-navi|maido-march|wikipedia|判断待ち',re.I);assert not bad.search(dump(DBj)+dump(X)+dump(out)+dump(HI))
+assert sum(len(v) for v in YF.values())==len(out)
 assert len(out)==len(d['shows']) and len(EV)==len(d['events'])
 assert len({(s['e'],s['id']) for s in out})==len(out)
 print('出典の名前つき',C.Counter(k for s in out for k in s['f']));print('演技',len(out),'大会',len(EV),'開催の記録',len(hh),'絵あり',sum(bool(s['h']) for s in out),'団体ページへ',sum(bool(s['o']) for s in out),'追加の動画',len(X['rows']))

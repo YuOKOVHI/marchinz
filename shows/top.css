@@ -96,3 +96,11 @@ select.sw-c option{color:#0f2138}
 .sw-c.is-sh{background:#ffc247!important;color:#0f2138;box-shadow:none}.sw-c.is-sh i{opacity:1}
 @media(max-width:899px){#swS.in{flex-wrap:nowrap;align-items:center;gap:10px}#swS.in .is-b{width:44px;padding:0;justify-content:center;flex:none}#swS.in .is-b span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #swS.in .sw-now{flex:1;min-width:0;padding:0;white-space:normal;font-size:15px;line-height:1.35;overflow-wrap:anywhere}}
+
+/* 団体の一覧 */
+.sw .sw-wall.ls{display:grid;grid-auto-flow:row;grid-template-columns:1fr;grid-template-rows:none;grid-auto-rows:auto;grid-auto-columns:auto;gap:0 28px;height:auto;overflow:visible}
+.sw-n{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;min-height:48px;padding:6px 0;border:0;border-bottom:1px solid rgba(255,255,255,.12);background:none;color:#fff;text-align:left;font-family:inherit;cursor:pointer}
+.sw-n b{min-width:0;font-size:14px;line-height:1.4;font-weight:600;overflow-wrap:anywhere}.sw-n small{flex:none;font-size:12px;color:var(--mut);font-variant-numeric:tabular-nums}.sw-n:focus-visible{outline:3px solid var(--am);outline-offset:-3px;border-radius:6px}
+@media(hover:hover){.sw-n:hover b{color:var(--am)}}
+@media(min-width:600px){.sw .sw-wall.ls{grid-template-columns:1fr 1fr}}
+@media(min-width:900px){.sw .sw-wall.ls{grid-template-columns:repeat(3,1fr)}.sw-mr:not([hidden]){display:flex;align-items:center;justify-content:center;width:min(320px,100%);min-height:48px;margin:20px auto 0;border:0;border-radius:99px;background:rgba(255,255,255,.12);color:#fff;font:700 14px/1 var(--mz-font);cursor:pointer}}
