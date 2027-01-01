@@ -32,6 +32,11 @@ def main() -> int:
         # Git引数として渡すのは検証済みのcommit hashだけにする。
         base = git('rev-parse', '--verify', '--end-of-options', base + '^{commit}').decode().strip()
         head = git('rev-parse', '--verify', '--end-of-options', head + '^{commit}').decode().strip()
+        # ビルドのキャッシュが無いと、Netlify は両方に同じコミットを渡す。そのまま比べると必ず「差分なし」になり、
+        # 本体の変更まで公開されない(2027-01-01: v2.50.0 の公開がこれで止まった)。1つ前のコミットと比べる。
+        # 1つ前が取れない時は例外になり、通常ビルドへ進む
+        if base == head:
+            base = git('rev-parse', '--verify', '--end-of-options', head + '^1').decode().strip()
         fields = git('diff', '--name-status', '-z', '--no-renames', base, head).split(b'\0')
         for index in range(0, len(fields) - 1, 2):
             status, name = fields[index:index + 2]

@@ -33,7 +33,7 @@ SEED = {
 
 
 class IgnoreCommandTests(unittest.TestCase):
-    def run_case(self, changes, expected, missing_refs=False, bad_ref=False):
+    def run_case(self, changes, expected, missing_refs=False, bad_ref=False, same_ref=False):
         with tempfile.TemporaryDirectory(prefix='mz-ignore-test-') as directory:
             root = Path(directory)
             def git(*args):
@@ -50,11 +50,13 @@ class IgnoreCommandTests(unittest.TestCase):
                 else: p.parent.mkdir(parents=True, exist_ok=True); p.write_text(value)
             git('add', '.'); git('commit', '--allow-empty', '-qm', 'update'); head = git('rev-parse', 'HEAD')
             env = {k: v for k, v in os.environ.items() if k not in ('CACHED_COMMIT_REF', 'COMMIT_REF')}
-            if not missing_refs: env.update(CACHED_COMMIT_REF='invalid-ref' if bad_ref else base, COMMIT_REF=head)
+            if not missing_refs: env.update(CACHED_COMMIT_REF='invalid-ref' if bad_ref else head if same_ref else base, COMMIT_REF=head)
             result = subprocess.run(COMMAND, shell=True, cwd=root, env=env, text=True, capture_output=True)
             self.assertEqual(result.returncode, expected, result.stdout + result.stderr)
 
     def test_skip_cursor_only(self): self.run_case({'pov_channel_cursors.json': '{"checked":"today"}'}, 0)
+    def test_build_code_without_cache(self): self.run_case({'styles.css': 'body {color:red}'}, 1, same_ref=True)
+    def test_skip_data_without_cache(self): self.run_case({'data.json': '{"new":1}'}, 0, same_ref=True)
     def test_skip_no_diff(self): self.run_case({}, 0)
     def test_skip_pov_data_and_keys(self):
         self.run_case({'大会動画リスト_POV.csv': 'new video', 'data.json': '{"new":1}',
