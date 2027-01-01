@@ -108,4 +108,11 @@ select.sw-c option{color:#0f2138}
 .sw-ft{flex-wrap:wrap}.sw-ft #swD{font-weight:600;font-size:13px}@media(max-width:899px){.sw-ft{gap:0 12px}.sw-ft #swD{flex:0 0 100%;white-space:normal}}
 
 /* 「POVを含む」 */
-.mz-pv{display:inline-flex;align-items:center;gap:10px;min-height:44px;color:#fff;font:600 14px/1 var(--mz-font);cursor:pointer}#swV .mz-pv+.mz-pv{margin-left:24px}.mz-pv input{width:20px;height:20px;margin:0;accent-color:#ffc247}.mz-pv small{margin-left:4px;font-size:12px;font-weight:400;color:#a9b9cf}
+.mz-pv{display:inline-flex;align-items:center;gap:10px;min-height:44px;color:#fff;font:600 14px/1 var(--mz-font);cursor:pointer}.mz-pv input{width:20px;height:20px;margin:0;accent-color:#ffc247}.mz-pv small{margin-left:4px;font-size:12px;font-weight:400;color:#a9b9cf}
+
+/* 団体の種類(マーチング・スリークロス・海外) */
+.mz-sg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;border-radius:12px;background:rgba(255,255,255,.1);margin-top:10px}
+.mz-sg button{min-height:44px;padding:0 6px;border:0;border-radius:9px;background:none;color:#fff;font:600 13px/1.2 var(--mz-font);white-space:nowrap;cursor:pointer}.mz-sg small{font-size:11px;font-weight:400;color:#a9b9cf}
+.mz-sg [aria-pressed=true]{background:#fff;color:#0f2138}.mz-sg [aria-pressed=true] small{color:#5b6b80}.mz-sg button:disabled{opacity:.4;cursor:default}.mz-sg button:focus-visible{outline:3px solid #ffc247;outline-offset:2px}
+@media(min-width:900px){#swV{display:flex;align-items:center;gap:24px;margin-top:10px}.mz-sg{width:440px;margin-top:0}}
+#swK .mz-ask{margin:6px 0 10px}

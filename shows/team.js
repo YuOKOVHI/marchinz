@@ -29,6 +29,11 @@
     var a = (X.sns || {})[id];
     return '<div class="sns"><span>公式SNS</span>' + (a ? SN.filter(function (s) { return a[s[0]]; }).map(function (s) { return '<a class="s-' + s[1] + '" target="_blank" rel="noopener" href="' + esc(a[s[0]]) + '" aria-label="' + s[0] + '"><i class="fa-brands fa-' + s[1] + '" aria-hidden="true"></i></a>'; }).join("") : "<em>未確認</em>") + "</div>";
   }
+  /* ショウのボタンの右側に敷く絵 */
+  function pic(rows) {
+    var h = S.hero(rows), r = rows.filter(function (r) { return r.k === "v" && !r.t; })[0] || rows[0];
+    return '<img alt="" loading="lazy" src="' + (h ? h.small + '" style="object-position:' + h.pos : S.thumb(r.vid)) + '">';
+  }
   function html(t) {
     var G = {};
     /* 年度(シーズン)ごと。1月の決勝は題名の年度に入れる */
@@ -42,16 +47,16 @@
       if (!v) { G[y].forEach(function (r) { var s = r.c === "p" && S.pov(r).show; if (!s) s = S.own(r); if (s) c[s] = (c[s] || 0) + 1; }); v = Object.keys(c).sort(function (a, b) { return c[b] - c[a]; })[0] || ""; }
       T[y] = v;
     });
-    var named = ys.filter(function (y) { return T[y]; }), yy = Object.keys(t.years).sort(), one = t.rows.filter(function (r) { return r.k === "v"; });
-    var h = '<section class="banner"><img alt="" src="' + S.thumb(t.rows[0].vid, "hqdefault") + '"><div><button type="button" class="bk" data-act="back">‹ 戻る</button><p class="k">TEAM</p><h2 id="mz-team-h" tabindex="-1">' + esc(t.name) + "</h2><p>" + t.rows.length.toLocaleString() + "本 ・ " + yy[0] + (yy.length > 1 ? "–" + yy[yy.length - 1] : "") + " ・ " +
+    var named = ys.filter(function (y) { return T[y]; }), yy = Object.keys(t.years).sort(), one = t.rows.filter(function (r) { return r.k === "v"; }), hv = S.hero(t.rows);
+    var h = '<section class="banner' + (hv ? " hv" : "") + '"><img alt="" src="' + (hv ? hv.big + '" data-f="' + S.thumb(hv.vid, "hqdefault") + '" style="object-position:' + hv.pos : S.thumb(t.rows[0].vid, "hqdefault")) + '"><div><button type="button" class="bk" data-act="back">‹ 戻る</button><p class="k">TEAM</p><h2 id="mz-team-h" tabindex="-1">' + esc(t.name) + "</h2><p>" + t.rows.length.toLocaleString() + "本 ・ " + yy[0] + (yy.length > 1 ? "–" + yy[yy.length - 1] : "") + " ・ " +
       Object.keys(t.cats).map(function (c) { return S.CATN[c]; }).join("・") + '</p><div class="act">' +
       '<a class="btn is-main" data-v' + (one.length > 1 ? " data-cont" : "") + ' href="' + esc(S.vurl(S.mid(one[0] || t.rows[0]), "o")) + '"><i class="fa-solid fa-play" aria-hidden="true"></i>' + (one.length > 1 ? "この団体を続けて観る" : "観る") + "</a>" +
       '<button type="button" class="btn" data-act="share"><i class="fa-solid fa-arrow-up-from-bracket" aria-hidden="true"></i>共有</button></div>' + sns(t.id) + '</div></section><div class="in">' + (S.build().povs[t.id] ? S.pvBox(S.build().povs[t.id].length) : "");
-    if (named.length > 1) h += '<nav class="shs" aria-label="歴代のショウ">' + named.map(function (y) { return '<button type="button" data-y="' + y + '"><em>' + y + "</em><b>" + q(T[y], t.id + "|" + y) + "</b></button>"; }).join("") + (named.length > 6 ? '<button type="button" class="shm" data-act="years">すべての年度(' + named.length + ")</button>" : "") + "</nav>";
+    if (named.length > 1) h += '<nav class="shs" aria-label="歴代のショウ">' + named.map(function (y) { return '<button type="button" data-y="' + y + '">' + pic(G[y]) + '<em>' + y + "</em><b>" + q(T[y], t.id + "|" + y) + "</b></button>"; }).join("") + (named.length > 6 ? '<button type="button" class="shm" data-act="years">すべての年度(' + named.length + ")</button>" : "") + "</nav>";
     ys.forEach(function (y) {
       h += '<div class="sh" id="mz-team-' + y + '"><span class="y">' + y + "</span><h3>" + (T[y] ? q(T[y], t.id + "|" + y) : "ショウ動画") + "</h3><p>" + G[y].length + "本" + (SHOW.f[t.id + "|" + y] && SHOW.y[t.id + "|" + y] === T[y] ? " ・ 題名の出典: " + esc(SHOW.f[t.id + "|" + y]) : "") + '</p></div><div class="grid">' + G[y].map(function (r) { return card(r, T[y], t.id + "|" + y); }).join("") + "</div>";
     });
-    return h + (/class="qq"/.test(h) ? '<p class="qn"><span class="qq">点線のショウタイトル</span>は確認中です。</p>' : "") + "</div>";
+    return h + (/class="qq"/.test(h) ? '<p class="qn"><span class="qq">点線のショウタイトル</span>は確認中です。</p>' : "") + S.ASK + "</div>";
   }
 
   /* ---------- 動画のページ ---------- */
@@ -229,6 +234,9 @@
     if (first) { window.scrollTo(0, 0); seat(); }
   }
   /* リンクや「戻る」でページが替わった時は、読み上げと Tab の位置を見出しへ移す */
+  /* 大きい絵が無い動画では、YouTube は幅120pxの仮の絵を返す。その時は小さい方の絵に替える */
+  function soft(e) { var i = e.target; if (i.tagName === "IMG" && i.dataset.f && (e.type === "error" || i.naturalWidth <= 120)) { i.src = i.dataset.f; i.removeAttribute("data-f"); } }
+  box.addEventListener("load", soft, true); box.addEventListener("error", soft, true);
   function seat() { var h = nav && box.querySelector("#mz-team-h"); if (h) h.focus({ preventScroll: true }); }
   document.addEventListener("mz:videos-render", sync);
   document.addEventListener("mz:data-refreshed", sync);

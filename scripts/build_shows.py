@@ -45,6 +45,10 @@ SCHED=load_schedule()
 # ---------- 大会結果とショウ ----------
 d=json.load(open(M+'marchinz_db.json'));nf=lambda s:unicodedata.normalize('NFKC',s or '')
 K=lambda s:re.sub(r'(drum&buglecorps|drum&bugle)$','',re.sub(r'[\s　・･\-‐－"“”\'’]','',nf(s).lower()))
+# DBがまだ知らない動画。[演技のID, 動画ID, 秒, 題名]。DBに入ったら、ここから消す
+for s,v,t,n in json.load(open(R+'shows/extra-videos.json',encoding='utf-8')):
+    assert any(x['show_id']==s for x in d['shows']),s
+    if not any(x['show_id']==s and x['動画']=='yt:%s@%d'%(v,t) for x in d['videos']):d['videos'].append({'show_id':s,'動画':'yt:%s@%d'%(v,t),'題名':n})
 rows=json.load(open(R+'data.json',encoding='utf-8'))['rows']
 ER=json.load(open(R+'shows/extra-rows.json',encoding='utf-8'));PICK=C.defaultdict(C.Counter)
 # 大会と団体のページには、POV(奏者視点)の動画を入れない。「POVを含む」を押した時だけ出す(本人の指示 2027-01-01)。なので別の欄(pl・mp・hp)に分けておく
@@ -205,7 +209,8 @@ for s in out:
     for x in s['l']:
         if x[2]!=3:vs[x[0]+('@%d'%x[1] if x[1] else '')].add(s['e']+'-'+s['id'])
 for v,x in PV.items():vs[v]|=x  # POVの動画のページからも、その年の演技の得点・使用曲へ行ける
-X={'sns':SNS,'rows':ER,'gone':json.load(open(R+'shows/exclude-videos.json',encoding='utf-8'))['gone'],
+HV=json.load(open(R+'shows/heroes.json',encoding='utf-8'))  # scripts/pick_heroes.py が選んだ、団体ページの絵
+X={'sns':SNS,'hero':{k:v for k,v in HV.items() if v[3]>-900},'rows':ER,'gone':json.load(open(R+'shows/exclude-videos.json',encoding='utf-8'))['gone'],
    'ev':{'s':{k:min(x) for k,x in sorted(vs.items()) if len(x)==1},'e':[[e['大会名'],e['シーズン年'],e['開始日'],OU[e['event_id']]] for e in d['events']],'v':{k:min(x) for k,x in sorted(ve.items()) if len(x)==1}},
    'show':{'y':Y,'f':{k:' / '.join(sorted(SRC[k,x])) for k,x in Y.items() if '' not in SRC[k,x]},'v':dict(sorted(vt.items())),'q':{k:1 for k,x in list(Y.items())+sorted(vt.items()) if (k,x) not in good}}}
 def put(name,var,val,page):

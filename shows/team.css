@@ -102,3 +102,20 @@ html[data-mz-videos=off] .mz-dash-stats{grid-template-columns:1fr 1fr}
 #mz-team .sns a{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;color:#fff;font-size:21px;text-decoration:none}#mz-team .s-instagram{background:radial-gradient(circle at 30% 107%,#fdf497 0 5%,#fd5949 45%,#d6249f 60%,#285aeb 90%)}#mz-team .s-youtube{background:#f00}#mz-team .s-x-twitter,#mz-team .s-tiktok{background:#000}#mz-team .s-facebook-f{background:#0866ff}#mz-team .s-tiktok i{filter:drop-shadow(-1px -1px 0 #25f4ee) drop-shadow(1px 1px 0 #fe2c55)}
 @media(max-width:959px){#mz-team .al-c{padding:0 11px;white-space:nowrap}#mz-team .al-c span{display:none}#mz-team .sns span{flex:0 0 100%}}
 #mz-team .mz-pv{margin-top:12px}
+
+/* 団体の大きな絵。人が大きく写った1枚を、下と左へ溶かす(scripts/pick_heroes.py が選ぶ) */
+#mz-team .banner.hv{min-height:0}#mz-team .banner.hv::after{display:none}
+#mz-team .banner.hv>img{inset:0 0 auto;width:100%;height:auto;aspect-ratio:4/3;max-height:420px;filter:brightness(.82);-webkit-mask-image:linear-gradient(180deg,#000 38%,transparent);mask-image:linear-gradient(180deg,#000 38%,transparent)}
+#mz-team .banner.hv>div{padding-top:10px}#mz-team .banner.hv .bk{display:block;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.7);margin-bottom:min(40vw,230px)}
+#mz-team .banner.hv h2,#mz-team .banner.hv .k{text-shadow:0 2px 14px rgba(11,26,46,.8)}#mz-team .banner.hv p:not(.k){color:#d3deec}
+/* ショウのボタン。右に絵を敷き、左へ消えていく */
+#mz-team .shs button:not(.shm){position:relative;overflow:hidden;min-height:72px}
+#mz-team .shs img{position:absolute;top:0;right:0;width:74%;height:100%;object-fit:cover;filter:brightness(.85);-webkit-mask-image:linear-gradient(270deg,#000 25%,transparent);mask-image:linear-gradient(270deg,#000 25%,transparent)}
+#mz-team .shs button:not(.shm) em,#mz-team .shs button:not(.shm) b{position:relative;text-shadow:0 0 3px #0b1a2e,0 1px 8px #0b1a2e}
+#mz-team .shs button:not(.shm) b{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.35;overflow-wrap:anywhere}
+@media(hover:hover){#mz-team .shs img{transition:transform .35s ease}#mz-team .shs button:hover img{transform:scale(1.05)}}
+@media(prefers-reduced-motion:reduce){#mz-team .shs img{transition:none}}
+@media(min-width:960px){#mz-team .banner.hv{min-height:480px}#mz-team .banner.hv>img{inset:0 0 0 auto;width:72%;height:100%;aspect-ratio:auto;max-height:none;filter:brightness(.88);-webkit-mask-image:linear-gradient(270deg,#000 52%,transparent),linear-gradient(0deg,transparent,#000 34%);mask-image:linear-gradient(270deg,#000 52%,transparent),linear-gradient(0deg,transparent,#000 34%);-webkit-mask-composite:source-in;mask-composite:intersect}
+#mz-team .banner.hv .bk{margin-bottom:110px}#mz-team .banner.hv h2,#mz-team .banner.hv p{max-width:620px}#mz-team .shs button:not(.shm){width:230px;max-width:none;min-height:84px}}
+/* ショウタイトルの情報のお願い */
+.mz-ask{font-size:13px;line-height:1.8;color:#a9b9cf}#mz-team .mz-ask{margin-top:40px;padding-top:18px;border-top:1px solid rgba(255,255,255,.12)}.mz-ask a,#mz-team .mz-ask a{color:#fff;text-decoration:underline;text-underline-offset:3px}

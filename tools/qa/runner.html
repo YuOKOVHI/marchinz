@@ -13186,6 +13186,26 @@ async function countSamples(ns, file, fromSec) {
       if (!/\/shows\/index\.html$/.test(w.location.pathname) || w.location.hash.length > 1) throw new Error("直接開いた大会の「戻る」で一覧へ行かない: " + w.location.href);
     } finally { f.remove(); }
   });
+  await test("★実画面操作: 団体の絵・ショウのボタンの絵・長野オープン・ショウタイトルのお願い(v2.58.0)", async () => {
+    const nap = ms => new Promise(r => setTimeout(r, ms));
+    const open = async (u, ok) => { const f = document.createElement("iframe"); f.style.cssText = "position:fixed;left:0;top:0;width:390px;height:844px;opacity:.01"; f.src = "/" + u; document.body.appendChild(f); for (let i = 0; i < 200; i++) { await nap(50); try { if (f.contentDocument.readyState !== "loading" && ok(f.contentDocument, f.contentWindow)) return f; } catch (e) {} } f.remove(); throw new Error("開かない: " + u); };
+    const ask = el => { const t = el && el.textContent.replace(/\s/g, ""), h = el ? [...el.querySelectorAll("a")].map(a => a.href) : []; if (!/ショウタイトルがわかる方は、連絡フォームまたはXのDMよりご連絡/.test(t || "") || !/^https:\/\/forms\.gle\//.test(h[0]) || h[1] !== "https://x.com/marchinz2026") throw new Error("ショウタイトルのお願いが無い: " + t + h); };
+    /* 団体: その団体の動画の絵が、ぼかさずに出る。ボタンには、その年の動画の絵 */
+    let f = await open("index.html?o=ocfxnxr#videos", d => d.querySelector("#mz-team .shs img"));
+    try {
+      const d = f.contentDocument, w = f.contentWindow, t = w.MZShow.build().teams.ocfxnxr, vid = i => /vi\/([\w-]{11})\//.exec(i.src)[1], b = d.querySelector("#mz-team .banner.hv>img");
+      if (!b || !t.rows.some(r => r.vid === vid(b) && r.k === "v") || /blur/.test(w.getComputedStyle(b).filter)) throw new Error("団体の絵が違う、またはぼけている");
+      for (let i = 0; i < 100 && !b.naturalWidth; i++) await nap(50); if (b.naturalWidth < 400) throw new Error("団体の絵が粗い: " + b.naturalWidth);
+      const bs = [...d.querySelectorAll("#mz-team .shs button[data-y]")]; if (bs.length < 10) throw new Error("ショウのボタンが少ない");
+      for (const x of bs) { const i = x.querySelector("img"), sec = d.getElementById("mz-team-" + x.dataset.y).nextElementSibling; if (![...sec.querySelectorAll("a[data-v]")].some(a => a.getAttribute("href").includes(vid(i)))) throw new Error(x.dataset.y + " のボタンに別の年の絵"); }
+      const last = [...d.querySelectorAll("#mz-team .in")].pop().lastElementChild; ask(last);
+    } finally { f.remove(); }
+    /* 長野オープン: 7件が大会に入り、団体から演技の得点へ行ける。大会の下にお願い */
+    f = await open("index.html?ev=" + encodeURIComponent("2026 スリークロス 長野OPEN") + "#top", d => d.querySelectorAll("#swW a[data-yt]").length === 7);
+    try { ask(f.contentDocument.querySelector("#swK .mz-ask")); if (f.contentDocument.querySelector("#swD").textContent.trim() !== "マーチングデータベース") throw new Error("データベースへの案内の文字が違う"); f.contentDocument.querySelector("#swS [data-back]").click(); if (f.contentDocument.querySelector("#swK").textContent) throw new Error("一覧に戻ってもお願いが残る"); } finally { f.remove(); }
+    f = await open("shows/index.html#e=mix3-2026-03", d => d.querySelectorAll("#app .r").length === 4);
+    try { ask(f.contentDocument.querySelector("#app .ask")); if (f.contentDocument.querySelectorAll("#app .r .nv").length) throw new Error("長野オープンに動画の無い演技が残る"); } finally { f.remove(); }
+  });
   await test("★実画面操作: 大会・団体にPOVを入れない・「POVを含む」を押すと入る / 同じ名前の国内とDCIの団体を混ぜない / 大洗は全年度が並ぶ(2027-01-01 本人の指示)", async () => {
     const nap = ms => new Promise(r => setTimeout(r, ms)), js = async n => (await fetch("../../" + n, { cache: "no-store" })).json();
     const open = async (q, ok) => {
@@ -13215,20 +13235,28 @@ async function countSamples(ns, file, fromSec) {
       const d = f.contentDocument, box = () => d.querySelector("#swV input"), num = () => +d.querySelector("#swN").textContent.replace(/,/g, "");
       if (box()) throw new Error("「すべて」に「POVを含む」が出ている");
       d.querySelector('#swF [data-m="team"]').click();
-      /* トップの団体の一覧も、「スリークロスを含む」は最初は外れている */
-      const mx = () => d.querySelector("#swV [data-mx]"), isMix = t => t.rows.every(r => r.c === "x"), shown = () => { const b = d.querySelector("#swMore"); if (!b.hidden) b.click(); return [...d.querySelectorAll("#swW [data-o]")].map(x => x.dataset.o); };
-      if (!mx() || mx().checked) throw new Error("トップに「スリークロスを含む」が無い、または最初から入っている");
-      const m0 = shown(); if (m0.length !== num() || m0.some(k => isMix(MZ.teams[k]))) throw new Error("最初からスリークロスだけの団体が並んでいる");
-      const foc = () => +[...d.querySelectorAll("#swW [data-o]")].find(x => x.dataset.o === "o12tkphz").querySelector("small").textContent.replace(/\D/g, ""), f0 = foc();
-      mx().click(); const m1 = shown(); if (m1.length !== MZ.teamList.length || !mx().checked || box().checked || !(foc() > f0)) throw new Error(`押してもスリークロスの団体が入らない: ${m0.length} → ${m1.length} / ${MZ.teamList.length}`);
-      mx().click(); if (num() !== m0.length || mx().checked) throw new Error("外してもスリークロスの団体が残る");
+      /* 団体の種類: 最初はマーチング。スリークロスだけ・海外だけの団体は、それぞれの種類でだけ出る */
+      const seg = g => d.querySelector(`#swV [data-g="${g}"]`), on = () => d.querySelector('#swV [data-g][aria-pressed="true"]')?.dataset.g, shown = () => { const b = d.querySelector("#swMore"); if (!b.hidden) b.click(); return [...d.querySelectorAll("#swW [data-o]")].map(x => x.dataset.o); };
+      if (on() !== "m" || d.querySelectorAll("#swV [data-g]").length !== 3 || d.querySelector("[data-mx]")) throw new Error("団体の種類の初期値がマーチングでない: " + on());
+      if (seg("x").getBoundingClientRect().height < 44) throw new Error("団体の種類のボタンが44px未満");
+      const foc = () => +[...d.querySelectorAll("#swW [data-o]")].find(x => x.dataset.o === "o12tkphz").querySelector("small").textContent.replace(/\D/g, ""), G = {};
+      for (const g of ["m", "x", "o"]) { seg(g).click(); G[g] = shown(); if (on() !== g || G[g].length !== num() || +seg(g).querySelector("small").textContent.replace(/,/g, "") !== num()) throw new Error(`種類 ${g} の数が合わない: ${G[g].length} / ${num()}`); if (g === "x") G.fx = foc(); if (g === "m") G.fm = foc(); }
+      const only = (k, c) => MZ.teams[k].rows.every(r => r.c === c);
+      if (G.m.some(k => only(k, "x") || only(k, "o")) || G.x.some(k => only(k, "o") || only(k, "j")) || G.o.some(k => !MZ.teams[k].rows.some(r => r.c === "o"))) throw new Error("種類に合わない団体が混ざる");
+      if (new Set([...G.m, ...G.x, ...G.o]).size !== MZ.teamList.length) throw new Error("どの種類にも出ない団体がある");
+      if (G.fm + G.fx !== MZ.teams.o12tkphz.rows.length) throw new Error(`両方に出る団体の本数が合わない: ${G.fm} + ${G.fx}`);
+      /* 選んだ種類に無い団体を探したら、ある種類に切り替えて出す */
+      const Q = d.querySelector("#swQ"), typ = async v => { Q.value = v; Q.dispatchEvent(new w.Event("input", { bubbles: true })); await nap(250); };
+      seg("m").click(); await typ("Mandarins"); if (on() !== "o" || num() !== 1 || !seg("m").disabled) throw new Error("海外の団体を探しても出ない: " + on() + num());
+      await typ(""); if (on() !== "m" || num() !== G.m.length) throw new Error("検索を消しても、選んだ種類に戻らない");
+      seg("o").click();
       const n0 = num(); if (!box() || box().checked) throw new Error("「POVを含む」が無い、または最初から入っている");
       if (box().closest("label").getBoundingClientRect().height < 44) throw new Error("「POVを含む」が44px未満");
       box().click(); const n1 = num();
       if (!(n1 > n0 + 20) || !w.MZShow.build().teams[P["団体ID"]]) throw new Error(`押してもPOVの団体が入らない: ${n0} → ${n1}`);
       d.querySelector('#swF [data-m="event"]').click();
       if (!box().checked || !Object.values(w.MZShow.evs()).some(e => e.rows.some(r => pov.has(r.vid)))) throw new Error("押しても大会にPOVが入らない");
-      box().click(); d.querySelector('#swF [data-m="team"]').click();
+      box().click(); d.querySelector('#swF [data-m="team"]').click(); seg("o").click();
       if (num() !== n0 || Object.values(w.MZShow.evs()).some(e => e.rows.some(r => pov.has(r.vid)))) throw new Error("外しても元に戻らない");
       /* POV の一覧は残る */
       f.contentDocument.querySelector('#swF [data-m="pov"]').click();
@@ -13264,21 +13292,17 @@ async function countSamples(ns, file, fromSec) {
       if (hs.indexOf("団体") < 0 || hs.indexOf("団体") > hs.indexOf("大会")) throw new Error("団体が大会より先に無い: " + hs);
       if ([...d.querySelectorAll("#app .tl a")].some(x => x.getBoundingClientRect().height < 44)) throw new Error("団体の行が44px未満");
       d.querySelector("#ta").click();
-      const names = (q, mix) => new Set(all.filter(s => s.l.length && q.test(s.e) && (mix || !/^mix3-/.test(s.e))).map(s => s.t + (s.t === "GENESIS" && /^dci-/.test(s.e) ? "|d" : "")));
-      const keys = names(/./, true), nomix = names(/./, false), mx = () => d.querySelector("#app [data-mx]"), one = n => +[...d.querySelectorAll("#app .tl a")].find(a => a.querySelector("b").textContent === n).querySelector("small").textContent.replace(/\D/g, "");
-      /* 「スリークロスを含む」: 最初は外れていて、スリークロスだけの団体は出ない。押すと全部、外すと戻る */
-      if (!mx() || mx().checked) throw new Error("「スリークロスを含む」が無い、または最初から入っている");
-      if (mx().closest("label").getBoundingClientRect().height < 44) throw new Error("「スリークロスを含む」が44px未満");
-      if (!(nomix.size < keys.size - 100) || cnt() !== nomix.size) throw new Error(`最初の団体の数が違う: ${cnt()} / ${nomix.size}`);
-      const a0 = one("allure"); mx().click();
-      if (cnt() !== keys.size || !mx().checked) throw new Error(`団体の一覧の数がデータと違う: ${cnt()} / ${keys.size}`);
-      if (!(one("allure") > a0)) throw new Error("押しても、両方に出る団体の演技の数が増えない");
-      w.location.hash = "#y=2026"; for (let i = 0; i < 100 && !(cnt() && cnt() < keys.size && mx()); i++) await nap(50);
-      for (const on of [true, false]) { if (mx().checked !== on) mx().click(); const y = names(/-2026-/, on); if (cnt() !== y.size) throw new Error(`2026年度の団体の数が違う(スリークロス ${on}): ${cnt()} / ${y.size}`); }
-      /* スリークロスの大会だけを見ている時は、欄を出さずに全部並べる */
-      w.location.hash = "#c=" + encodeURIComponent("スリークロス"); for (let i = 0; i < 100 && mx(); i++) await nap(50);
-      if (d.querySelector("#ta")) d.querySelector("#ta").click();
-      const m3 = new Set(all.filter(s => s.l.length && /^mix3-/.test(s.e)).map(s => s.t)); if (mx() || cnt() !== m3.size) throw new Error(`スリークロスの団体の数が違う: ${cnt()} / ${m3.size}`);
+      const kind = s => /^mix3-/.test(s.e) ? "x" : /^dci-/.test(s.e) ? "o" : "m", names = (q, g) => new Set(all.filter(s => s.l.length && q.test(s.e) && kind(s) === g).map(s => s.t));
+      const seg = g => d.querySelector(`#app [data-g="${g}"]`), on = () => d.querySelector('#app [data-g][aria-pressed="true"]')?.dataset.g, all2 = () => d.querySelector("#ta")?.click();
+      /* 団体の種類: 最初はマーチング。数は、データから別に数えた物と同じ */
+      if (on() !== "m" || d.querySelector("#app [data-mx]")) throw new Error("団体の種類の初期値がマーチングでない: " + on());
+      if (seg("x").getBoundingClientRect().height < 44) throw new Error("団体の種類のボタンが44px未満");
+      for (const g of ["x", "o", "m"]) { seg(g).click(); all2(); const k = names(/./, g); if (on() !== g || cnt() !== k.size) throw new Error(`団体の数が違う(${g}): ${cnt()} / ${k.size}`); }
+      const was = cnt(); w.location.hash = "#y=2026"; for (let i = 0; i < 100 && !(cnt() && cnt() !== was && seg("m")); i++) await nap(50);
+      for (const g of ["m", "x", "o"]) { seg(g).click(); all2(); const k = names(/-2026-/, g); if (cnt() !== k.size) throw new Error(`2026年度の団体の数が違う(${g}): ${cnt()} / ${k.size}`); }
+      /* 大会の種類を選んでいる時は、欄を出さずに全部並べる */
+      w.location.hash = "#c=" + encodeURIComponent("スリークロス"); for (let i = 0; i < 100 && seg("m"); i++) await nap(50);
+      all2(); const m3 = names(/./, "x"); if (seg("m") || cnt() !== m3.size) throw new Error(`スリークロスの団体の数が違う: ${cnt()} / ${m3.size}`);
     } finally { f.remove(); }
     /* GENESIS: 国内とDCIの歴代のショウが、互いに混ざらない */
     const hist = await js("shows/hist.json");

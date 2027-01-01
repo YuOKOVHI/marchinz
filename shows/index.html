@@ -66,12 +66,14 @@ main:not(.op) .tb,main:not(.op) .ps{display:none}.f.tb{display:grid;grid-templat
 .dt .mt .c,.dt .tm .c{min-height:44px;margin:4px 0 6px;color:#fff;white-space:normal;font-size:14px}.dt .c::after{content:"";flex:none;width:7px;height:7px;border:solid var(--acc);border-width:2px 2px 0 0;transform:rotate(45deg);margin-left:4px}.dt .c{border-color:var(--line);background:var(--card);min-height:44px}
 .dt h2{display:table;padding:3px 12px;border-radius:6px;background:var(--acc);color:var(--acc-ink);line-height:1.5;margin:30px 0 10px}.dt .w{text-decoration:none}.dt .w::after{content:"確認中";display:inline-block;margin-left:6px;padding:1px 7px;border-radius:99px;background:rgba(255,255,255,.14);color:#c6d2e2;font:600 10px/1.6 var(--font);vertical-align:middle;white-space:nowrap}
 @media(hover:hover){.dt .go a:hover,.dt .c:hover{background:var(--tint);border-color:var(--acc)}}.dt .go a:active,.r:active{background:var(--tint)}
+.sg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;border-radius:12px;background:rgba(255,255,255,.1);margin:0 0 12px;max-width:460px}.sg button{min-height:44px;padding:0 6px;border:0;border-radius:9px;background:none;color:#fff;font-size:13px;font-weight:600;white-space:nowrap}.sg small{font-size:11px;font-weight:400;color:var(--ink2)}.sg [aria-pressed=true]{background:#fff;color:#0f2138}.sg [aria-pressed=true] small{color:#5b6b80}.sg button:disabled{opacity:.4;cursor:default}.sg button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.ask{margin-top:28px;padding-top:16px;border-top:1px solid rgba(255,255,255,.12);font-size:13px;line-height:1.8;color:var(--ink2)}.ask a{color:#fff;text-decoration:underline;text-underline-offset:3px}
 </style></head><body>
 <header class="top"><a class="logo" href="/" aria-label="MarchinZ トップへ"><img src="/logo/marchinz-logo.png" alt="MarchinZ（マーチンズ）" width="128" height="47"></a><a class="l" href="/#top">トップ</a></header>
 <main id="app"></main>
 <footer>機械によるデータの取得を禁じます。</footer>
 <noscript>このページの表示にはJavaScriptが必要です。</noscript>
-<script src="db.js?v=eee058e4ae"></script>
+<script src="db.js?v=9b8e521797"></script>
 <script>
 (function(){"use strict";
 var A=document.getElementById("app"),D=DB,S=[],E=Object.assign(Object.create(null),D.e),Q=null,lim=60,T0=document.title;
@@ -129,14 +131,16 @@ function list(o){
  return(pick.length?'<div class="h"><h2>ショウ</h2><span>新しい大会から</span></div><div class="rail">'+pick.slice(0,16).map(function(s){return'<a class="k" href="'+U({s:s.i})+'">'+th(s,1)+"<span><em>"+esc(s.t)+"</em><b>"+wv(s.w,s.q.w)+"</b><i>"+esc(s.ev.n)+"</i></span></a>"}).join("")+"</div>":"")+(o.db?"":teams(o))+
  '<div class="h"><h2>大会</h2><span>'+ev.length+'大会</span></div><div class="g">'+ev.slice(0,lim).map(function(e){var s=e.h?{h:e.h}:PVN&&e.hp?{h:e.hp}:"";return'<a class="k'+(s||!e.k?"":" nv")+'" href="'+U({e:e.id,v:o.db?"":1})+'">'+(s?th(s,1):"")+"<span><em>"+(day(e.d)||e.y+"年度 ・ 開催日は未確認")+"</em><b>"+esc(e.n)+"</b><i>"+(!o.db?"動画 "+M(e)+"演技":e.k?e.k+(e.z?"演技(分かっている団体だけ)":"演技"):e.x||"結果は未登録")+(e.v?" ・ "+esc(e.v):"")+"</i></span></a>"}).join("")+"</div>"+(ev.length>lim?'<button class="c mr" id="mr">もっと見る</button>':"")+dbl(o)+note()}
 /* 団体の一覧。国内の団体を先に、動画の多い順(DCIは予選・準決勝・決勝を別々に数えるので、混ぜると上を占める)。押すと団体ページ、ページの無い団体はその団体の演技へ */
-var tAll=false,MXN=false;
+var tAll=false,TG="m";
+/* 団体の種類。開いた時はマーチング。選んだ種類に1つも無い年は、ある種類を出す */
+var GR=[["m","マーチング",[0,1,2]],["x","スリークロス",[3]],["o","海外",[4]]];
 function teams(o){
- var i=SR.indexOf(o.c),m={},a;
- if(o.y){S.forEach(function(s){if(s.l.length&&ok(s.ev,o)&&(MXN||o.c||s.ev.c!==SR[3])){var k=s.t+(s.ev.c==="DCI"?"|d":"");(m[k]=m[k]||[s.t,"",0,1])[2]++;if(s.ev.c!=="DCI")m[k][3]=0;D.tl.forEach(function(x){if(x[0]===s.t&&(!x[1]||x[1]===s.o))m[k][1]=x[1]})}});a=Object.keys(m).map(function(k){return m[k]})}
- else a=D.tl.map(function(x){var n=PVN&&x[3]||x[2];if(!MXN&&i<0)n=[n[0],n[1],n[2],0,n[4]];return[x[0],x[1],i<0?n.reduce(function(p,q){return p+q},0):n[i],n[0]+n[1]+n[2]+n[3]?0:1]}).filter(function(x){return x[2]});
- a.sort(function(x,y){return x[3]-y[3]||y[2]-x[2]||(x[0]<y[0]?-1:1)});if(!a.length)return"";
- var n=tAll?a.length:matchMedia("(max-width:899px)").matches?10:20;
- return'<div class="h"><h2>団体</h2><span>'+a.length.toLocaleString()+'団体 ・ 国内から、動画の多い順</span></div>'+(o.c?"":'<label class="pv"><input type="checkbox" data-mx'+(MXN?" checked":"")+"><span>スリークロスを含む</span></label>")+'<div class="tl">'+a.slice(0,n).map(function(x){return'<a href="'+(x[1]?"/?o="+encodeURIComponent(x[1])+"#videos":esc(U({q:x[0],c:o.c,y:o.y})))+'"><b>'+esc(x[0])+"</b><small>"+x[2].toLocaleString()+"演技</small></a>"}).join("")+"</div>"+(a.length>n?'<button class="c mr" id="ta">すべての団体を見る('+a.length.toLocaleString()+")</button>":"")}
+ var i=SR.indexOf(o.c),T={m:[],x:[],o:[]},g=TG;
+ if(o.y){var m={};S.forEach(function(s){if(!s.l.length||!ok(s.ev,o))return;var c=s.ev.c,k=c===SR[4]?"o":c===SR[3]?"x":"m",id=k+"|"+s.t,x=m[id];if(!x){x=m[id]=[s.t,"",0];T[k].push(x);D.tl.forEach(function(z){if(z[0]===s.t&&(!z[1]||z[1]===s.o))x[1]=z[1]})}x[2]++})}
+ else GR.forEach(function(r){D.tl.forEach(function(x){var n=PVN&&x[3]||x[2],c=r[2].reduce(function(p,q){return p+(i<0||i===q?n[q]:0)},0);if(c)T[r[0]].push([x[0],x[1],c])})});
+ if(!T[g].length)g=(GR.filter(function(r){return T[r[0]].length})[0]||[""])[0];if(!g)return"";
+ var a=T[g].sort(function(x,y){return y[2]-x[2]||(x[0]<y[0]?-1:1)}),n=tAll?a.length:matchMedia("(max-width:899px)").matches?10:20;
+ return'<div class="h"><h2>団体</h2><span>'+a.length.toLocaleString()+'団体 ・ 動画の多い順</span></div>'+(o.c?"":'<div class="sg" role="group" aria-label="団体の種類">'+GR.map(function(r){var c=T[r[0]].length;return'<button type="button" data-g="'+r[0]+'" aria-pressed="'+(r[0]===g)+'"'+(c?"":" disabled")+">"+r[1]+" <small>"+c.toLocaleString()+"</small></button>"}).join("")+"</div>")+'<div class="tl">'+a.slice(0,n).map(function(x){return'<a href="'+(x[1]?"/?o="+encodeURIComponent(x[1])+"#videos":esc(U({q:x[0],c:o.c,y:o.y})))+'"><b>'+esc(x[0])+"</b><small>"+x[2].toLocaleString()+"演技</small></a>"}).join("")+"</div>"+(a.length>n?'<button class="c mr" id="ta">すべての団体を見る('+a.length.toLocaleString()+")</button>":"")}
 /* 動画の無い演技も探せる所への案内(ショウ動画の側だけ) */
 function dbl(o){return o.db?"":'<p class="dbl"><a class="c o" href="'+esc(U({db:1,q:o.q,c:o.c,y:o.y}))+'">動画の無い演技も見る ›</a></p>'}
 function note(one){return'<p class="nt">'+(one?"「確認中」の印がある値は、まだ確かめられていません。":'<span class="w">点線の値</span>は確認中です。')+'得点は大会ごとに採点のしかたが違うため、別の大会どうしでは比べられません。出典が wiki・DCX・dci-archive の値は、公式の資料では確かめられていません。</p>'}
@@ -149,7 +153,8 @@ function event(o){var e=E[o.e];if(!e)return head({})+'<p class="no">大会が見
  var rs=["決勝","部門決勝","準決勝","準々決勝","アソシエイト決勝","予選",""].filter(function(r){return R.some(function(s){return s.r===r})}),rd=rs.indexOf(o.rd)>=0&&o.rd?o.rd:rs[0],l=R.filter(function(s){return s.r===rd}),g={};
  l.forEach(function(s){(g[s.v]=g[s.v]||[]).push(s)});
  return'<div class="bar"><button class="bk" data-b>‹ 戻る</button>'+SH+'</div><div class="eh"><h1>'+esc(e.n)+"</h1><p>"+esc(e.c)+" ・ "+(day(e.d)||e.y+"年度 ・ 開催日は未確認")+(e.d2&&e.d2!==e.d?"–"+day(e.d2).slice(5):"")+(e.v?" ・ "+esc(e.v):"")+(e.x?" ・ "+esc(e.x):"")+"</p>"+org(e)+"</div>"+(V&&R.length<e.r.length?'<p class="vo"><span>動画のある'+R.length+'演技</span><a class="c o" href="'+U({e:e.id,rd:o.rd})+'">全'+e.r.length+"演技の結果を見る</a></p>":!V&&M(e)&&M(e)<e.r.length?'<p class="vo"><span>全'+e.r.length+'演技</span><a class="c o" href="'+U({e:e.id,v:1,rd:o.rd})+'">動画のある'+M(e)+"演技だけ見る</a></p>":"")+(e.mp?pvb():"")+(e.z?'<p class="nt al">全団体の結果は公式に残っていません。分かっている団体だけを載せています。</p>':"")+(/TOKYO OPEN/.test(e.n)?'<p class="nt al">TOKYO OPEN は年によって満点が違うため、ほかの年の得点とは比べられません。'+({2008:"この年の得点は40点分だけです。",2010:"この年の得点は40点分だけです。",2011:"この年は700点満点です。"}[e.y]||"")+"</p>":"")+(e.r.length?"":'<p class="no">'+(e.x?esc(e.x)+"のため、":"")+"演技の記録はありません。</p>")+(e.c==="日本マーチングバンド協会"&&e.y>"2013"&&e.y<"2020"&&e.r.some(function(s){return s.p})?'<p class="nt">高校・一般の順位は得点から数えたものです。主催者は順位を発表していません。</p>':"")+(rs.length>1?'<div class="f">'+rs.map(function(r){return chip({e:e.id,v:V?1:"",rd:r},r||"ラウンド不明",r===rd,R.filter(function(s){return s.r===r}).length,"o")}).join("")+"</div>":"")+
- Object.keys(g).sort(function(a,b){return dk(a)-dk(b)||(a<b?-1:1)}).map(function(d){return'<div class="h"><h2>'+esc(d||"部門の記載なし")+"</h2><span>"+g[d].length+"団体</span></div>"+rows(g[d].sort(ord),0,l)}).join("")+(e.r.length?note():"")}
+ Object.keys(g).sort(function(a,b){return dk(a)-dk(b)||(a<b?-1:1)}).map(function(d){return'<div class="h"><h2>'+esc(d||"部門の記載なし")+"</h2><span>"+g[d].length+"団体</span></div>"+rows(g[d].sort(ord),0,l)}).join("")+(e.r.length?note():"")+ASK}
+var ASK='<p class="ask">ショウタイトルがわかる方は、<a target="_blank" rel="noopener" href="https://forms.gle/3BaxdMpTJ4YkHW3y9">連絡フォーム</a>または<a target="_blank" rel="noopener" href="https://x.com/marchinz2026">XのDM</a>よりご連絡いただけると嬉しいです。</p>';
 /* 大会元(主催者)のサイトと、その大会の公式ページ */
 var OG={"日本マーチングバンド協会":["日本マーチングバンド協会","https://www.japan-mba.org/"],"マーチング祭":["マーチング祭","https://marching-matsuri.com/"],"スリークロス":["マーチング祭","https://marching-matsuri.com/"],"DCJ":["Drum Corps Japan","https://dcjpn.org/ja/"],"DCI":["Drum Corps International","https://www.dci.org/"]};
 function org(e){var o=OG[e.c];return'<p class="og">'+(e.u?'<a target="_blank" rel="noopener" href="'+esc(e.u)+'">この大会の公式ページ ›</a>':"")+(o?'<a target="_blank" rel="noopener" href="'+o[1]+'">大会元: '+esc(o[0])+" ›</a>":"")+"</p>"}
@@ -206,11 +211,12 @@ function bind(){var i=document.getElementById("q"),x=document.getElementById("x"
   A.querySelectorAll(".f a,.mo a").forEach(function(a){if(a.closest("#l")||o.tab==="h"&&a.closest(".mo"))return;var p=new URLSearchParams(a.getAttribute("href").slice(1));if(a.textContent==="結果とショウ"||a.textContent==="開催の記録")return;if(o.q)p.set("q",o.q);else p.delete("q");a.setAttribute("href","#"+p)});fill(relist)}
  i.oninput=function(e){clearTimeout(tm);tm=setTimeout(go,150)};x.onclick=function(){i.value="";go();i.focus()}}
 var inn=0,pop=false;
-A.addEventListener("change",function(e){if(e.target.hasAttribute("data-pv")){var y0=scrollY;PVN=e.target.checked;S.forEach(ap);draw();scrollTo(0,y0);fill(function(){draw();scrollTo(0,y0)});A.querySelector("[data-pv]").focus({preventScroll:true});return}if(e.target.hasAttribute("data-mx")){var y1=scrollY;MXN=e.target.checked;draw();scrollTo(0,y1);A.querySelector("[data-mx]").focus({preventScroll:true});return}if(e.target.className==="pk"){var v=new URLSearchParams(e.target.value.slice(1)),q=read().q;if(q)v.set("q",q);else v.delete("q");inn++;pop=false;sc[cur]=scrollY;clicked=true;location.hash="#"+v}});
+A.addEventListener("change",function(e){if(e.target.hasAttribute("data-pv")){var y0=scrollY;PVN=e.target.checked;S.forEach(ap);draw();scrollTo(0,y0);fill(function(){draw();scrollTo(0,y0)});A.querySelector("[data-pv]").focus({preventScroll:true});return}if(e.target.className==="pk"){var v=new URLSearchParams(e.target.value.slice(1)),q=read().q;if(q)v.set("q",q);else v.delete("q");inn++;pop=false;sc[cur]=scrollY;clicked=true;location.hash="#"+v}});
 A.addEventListener("click",function(e){var fb=e.target.closest("#fb");if(fb){fb.setAttribute("aria-expanded",A.classList.toggle("op"));return}
  if(e.target.closest("[data-sh]"))return share();
  var pv=e.target.closest("a[data-p]");if(pv&&!(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)){e.preventDefault();inline(pv);return}
  if(e.target.closest("[data-b]")){if(history.state&&history.state.mzIn)history.back();else location.hash=""}
+ var gb=e.target.closest("[data-g]");if(gb){TG=gb.dataset.g;tAll=false;relist();A.querySelector('[data-g="'+TG+'"]').focus({preventScroll:true});return}
  if(e.target.id==="ta"){tAll=true;relist();return}
  if(e.target.id==="mr"){lim+=60;var o=read(),y=scrollY;document.getElementById("l").innerHTML=o.tab==="h"?hl(o):list(o);scrollTo(0,y)}
  if(e.target.closest('a[href^="#"]')){inn++;pop=false;sc[cur]=scrollY}});

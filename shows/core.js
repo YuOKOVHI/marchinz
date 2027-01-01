@@ -91,6 +91,14 @@
     return /大会|オープン|フェスティバル/.test(s) ? "" : s;
   };
   S.thumb = function (v, q) { return "https://i.ytimg.com/vi/" + v + "/" + (q || "mqdefault") + ".jpg"; };
+  /* 団体ページの絵。人が大きく写っている絵の点が高い(scripts/pick_heroes.py)。その団体だけを撮った動画が無ければ null */
+  S.hero = function (rows) {
+    var H = window.__MZ_SHOWS_EXTRA.hero || {}, b = null, v = "";
+    rows.forEach(function (r) { var h = r.c !== "p" && !r.t && H[r.vid]; if (h && (!b || h[3] > b[3])) { b = h; v = r.vid; } });
+    return b && { vid: v, big: S.thumb(v, b[0] ? "maxres" + b[0] : "maxresdefault"), small: S.thumb(v, b[0] ? "mq" + b[0] : "mqdefault"), pos: b[1] + "% " + b[2] + "%" };
+  };
+  /* ショウタイトルの情報を寄せてもらうお願い。団体と大会のいちばん下に出す */
+  S.ASK = '<p class="mz-ask">ショウタイトルがわかる方は、<a target="_blank" rel="noopener" href="https://forms.gle/3BaxdMpTJ4YkHW3y9">連絡フォーム</a>または<a target="_blank" rel="noopener" href="https://x.com/marchinz2026">XのDM</a>よりご連絡いただけると嬉しいです。</p>';
   S.fmt = function (d) { return String(d || "").replace(/-/g, "."); };
   S.yt = function (r) { return "https://www.youtube.com/watch?v=" + r.vid + (r.t ? "&t=" + r.t + "s" : ""); };
 

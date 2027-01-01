@@ -1827,6 +1827,18 @@
           "https://i.ytimg.com/vi/fBBGst2WQ0w/hqdefault.jpg",
         ],
       },
+      {
+        name: "Gluon TV",
+        url: "https://www.youtube.com/@gluontv2022",
+        category: "一般",
+        logo: "https://yt3.googleusercontent.com/OPYJEuSb6j_AV3ASdHU4Pn8YV-JGYv7sVVjIqNkz4Nqg_tTcA2fCDKTfWhfHXFjrpsEwmTahuQ=s900-c-k-c0x00ffffff-no-rj",
+        thumbnails: [
+          "https://i.ytimg.com/vi/_4vOqg957qs/hqdefault.jpg",
+          "https://i.ytimg.com/vi/3P4ggs7BrSk/hqdefault.jpg",
+          "https://i.ytimg.com/vi/qKk43OxXZM8/hqdefault.jpg",
+          "https://i.ytimg.com/vi/FtTemnH-jFA/hqdefault.jpg",
+        ],
+      },
     ];
     // ★名簿(channels)に人が手で書いた recommended は、実行時にCSVで
     //   channels を丸ごと差し替えても失われないよう、ここで不変の控えを
