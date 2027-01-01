@@ -4,7 +4,7 @@ index.html の該当部分と、styles.css / marchinz-brushup.css のうち該�
 shows/index.html の印の間と shows/chrome.css に書く。本体のヘッダー・フッター・版番を変えたら作り直す。
 実行: python3 scripts/build_chrome.py
 """
-import os, re
+import json, os, re
 
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + "/"
 rd = lambda p: open(R + p, encoding="utf-8").read()
@@ -54,6 +54,17 @@ def pick(css):
     return "".join(out)
 
 
+def order(h):
+    """メニューの並び。本体は marchinz-usertype-ui.js が表示の時に並べ替えるので、その初期値(fan)の順で書き出す"""
+    want = json.loads(re.search(r"NAV_ORDER = \{\s*fan:\s*(\[.*?\])", rd("marchinz-usertype-ui.js"))[1])
+    pat = r'<div class="site-mobile-drawer-nav-sub".*?</div>|<a\b.*?</a\s*>'
+    page = lambda s: (re.search(r'data-page="([^"]+)"', s) or ["", ""])[1]
+    i = h.index('<nav class="site-mobile-drawer-nav"') if "site-mobile-drawer-nav" in h else 0
+    links = [m[0] for m in re.finditer(pat, h[i:], flags=re.S) if page(m[0])]
+    it = iter(sorted(links, key=lambda s: want.index(page(s)) if page(s) in want else 99))
+    return h[:i] + re.sub(pat, lambda m: next(it) if page(m[0]) else m[0], h[i:], flags=re.S)
+
+
 def local(h):
     h = h.replace('href="#', 'href="/#').replace('src="logo/', 'src="/logo/').replace('src="images/', 'src="/images/')
     return re.sub(r"<!--.*?-->", "", h, flags=re.S)
@@ -85,6 +96,9 @@ def main():
     if 'data-mz-videos="off"' in html:  # 本体で隠している「大会動画」への入口は、ここにも出さない
         part = [re.sub(r'\s*<a\b[^>]*href="#videos"[^>]*>.*?</a\s*>', "", h, flags=re.S) for h in part]
     head, nav, drawer, foot, tabbar = part
+    nav, drawer = order(nav), order(drawer)
+    here = lambda h: h.replace('<a href="/shows/"', '<a href="/shows/" aria-current="page"')
+    head, drawer = here(head), here(drawer)
     page = rd("shows/index.html")
     for name, part in (("head", head + "\n" + nav + "\n" + drawer.rstrip()), ("foot", foot + "\n" + tabbar)):
         a, b = "<!--chrome:%s-->" % name, "<!--/chrome:%s-->" % name
@@ -93,6 +107,7 @@ def main():
     css = "".join(pick(rd(f)) for f in ("styles.css", "marchinz-brushup.css", "shows/team.css"))
     own = (# 本体の body が決めている文字の色と書体(このページの body は白い字なので、枠の中で戻す)
            ".mzc{display:contents;color:var(--text);font-size:16px;font-family:var(--mz-font);line-height:1.5;letter-spacing:.01em}"
+           ".mzc .site-db-entry[aria-current]::before{box-shadow:inset 0 0 0 2px #0f2138}"
            ".mzc .footer-note{margin:18px 0 0;text-align:center;font-size:12px;color:rgba(255,255,255,.55)}"
            # 本体は下が明るい地なので半透明。このページは下が紺なので、透けて灰色にならないよう塗る
            ".mzc .site-brand{background:var(--logo-canvas)}.mzc .site-nav,.mzc .mz-tabbar{background:#fff}"

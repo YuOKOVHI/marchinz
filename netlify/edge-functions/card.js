@@ -22,18 +22,20 @@ export function rewrite(html, card) {
   }
   return html;
 }
+// 返事が来ない時に、ページまで止めない
+const limit = (ms) => ({ signal: AbortSignal.timeout(ms) });
 async function picture(v) {
   if (!v) return null;
   if (v.startsWith("https://")) return { image: v, w: v.includes("maxres") ? 1280 : 480, h: v.includes("maxres") ? 720 : 360 };
   const big = "https://i.ytimg.com/vi/" + v + "/maxresdefault.jpg";
-  const ok = await fetch(big, { method: "HEAD" }).then((r) => r.ok, () => false);
+  const ok = await fetch(big, { method: "HEAD", ...limit(800) }).then((r) => r.ok, () => false);
   return ok ? { image: big, w: 1280, h: 720 } : { image: "https://i.ytimg.com/vi/" + v + "/hqdefault.jpg", w: 480, h: 360 };
 }
 export default async (request, context) => {
   const url = new URL(request.url);
   const k = keyOf(url);
   if (!k || request.method !== "GET") return;
-  const read = async (key) => (await (await fetch(new URL("/cards/" + shard(key) + ".json", url))).json())[key];
+  const read = async (key) => (await (await fetch(new URL("/cards/" + shard(key) + ".json", url), limit(1500))).json())[key];
   let row = await read(k.key);
   // 秒がずれた動画のリンクは、動画だけの分を使う
   if (!row && /^m:[\w-]{11}\./.test(k.key)) row = await read(k.key.slice(0, 13));
@@ -46,4 +48,4 @@ export default async (request, context) => {
   headers.delete("etag");
   return new Response(rewrite(await res.text(), card), { status: 200, headers });
 };
-export const config = { path: ["/", "/index.html", "/shows/", "/shows/index.html"], onError: "bypass" };
+export const config = { path: ["/", "/index.html", "/shows/", "/shows/index.html"], method: "GET", onError: "bypass" };

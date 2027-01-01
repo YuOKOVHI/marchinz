@@ -19,15 +19,15 @@ main{max-width:1200px;margin:0 auto;padding:16px 16px 60px;min-height:80vh}
 .q input{flex:1;min-width:0;border:0;outline:0;background:none;font-size:16px;font-weight:600;height:100%}.q input::placeholder{color:#66758a;font-weight:500}.q input::-webkit-search-cancel-button{display:none}
 .q svg{width:20px;flex:none;color:#5b6b80}.q button{width:44px;height:44px;border:0;background:none;font-size:20px;color:#5b6b80}
 .f{display:flex;gap:6px;overflow-x:auto;margin:10px -16px 0;padding:0 16px 2px;scrollbar-width:none}.f::-webkit-scrollbar,.rail::-webkit-scrollbar{display:none}
-.c{flex:none;min-height:40px;padding:0 14px;border-radius:99px;border:1px solid transparent;background:rgba(255,255,255,.1);font-size:13px;font-weight:600;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.c{flex:none;min-height:44px;padding:0 14px;border-radius:99px;border:1px solid transparent;background:rgba(255,255,255,.1);font-size:13px;font-weight:600;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 .c small{font-size:11px;color:var(--ink2)}.c.o{background:none;border-color:rgba(255,255,255,.28)}.c[aria-pressed=true]{background:#fff;color:#0f2138}.c[aria-pressed=true] small{color:#5b6b80}
 .h{display:flex;align-items:baseline;gap:10px;margin:32px 0 12px}.h h2{font-size:20px;line-height:1.35;font-weight:800;overflow-wrap:anywhere}.h span{font-size:12px;color:var(--ink2);white-space:nowrap}
 .rail{display:flex;gap:10px;overflow-x:auto;margin:0 -16px;padding:0 16px 4px;scroll-snap-type:x proximity;scroll-padding:16px;scrollbar-width:none}
 .k{position:relative;display:block;overflow:hidden;border-radius:var(--r);background:linear-gradient(135deg,#1d4470,#12294a);aspect-ratio:16/10}.rail .k{flex:none;width:min(74vw,300px);scroll-snap-align:start}
-.k img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.k::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(11,26,46,.05) 10%,rgba(11,26,46,.78) 55%,rgba(11,26,46,.97) 100%)}
-.k>span{position:absolute;z-index:1;left:14px;right:14px;bottom:12px}.k em{display:block;font-style:normal;font-size:12px;font-weight:700;color:var(--acc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.k img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.k::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(11,26,46,.05) 0%,rgba(11,26,46,.84) 40%,rgba(11,26,46,.97) 100%)}
+.k>span{position:absolute;z-index:1;left:14px;right:14px;bottom:12px}.k em{text-shadow:0 0 3px #0b1a2e,0 0 8px #0b1a2e,0 0 12px #0b1a2e;display:block;font-style:normal;font-size:12px;font-weight:700;color:var(--acc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .k b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:16px;line-height:1.35;font-weight:800;overflow-wrap:anywhere}.k i{display:block;font-style:normal;font-size:12px;color:#d3deec;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.rail .k b{font-size:18px}.g{display:grid;grid-template-columns:1fr 1fr;gap:10px}.g .k{aspect-ratio:4/3}.g .k>span{left:12px;right:10px;bottom:10px}.g .k b{font-size:14px}.g .k i{font-size:11px}
+.rail .k b{font-size:18px}.g{display:grid;grid-template-columns:1fr 1fr;gap:10px}.g .k{aspect-ratio:16/10}.g .k>span{left:12px;right:10px;bottom:10px}.g .k b{font-size:14px}.g .k i{font-size:11px}
 .r{display:grid;grid-template-columns:30px 92px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;min-height:72px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.1)}
 .r .n{font:400 26px/1 var(--num);text-align:center;color:var(--ink2)}.r .n.t{color:var(--acc)}.r .p{position:relative;width:92px;aspect-ratio:16/9;border-radius:8px;overflow:hidden;background:linear-gradient(135deg,#1d4470,#12294a)}.r .p img{width:100%;height:100%;object-fit:cover;display:block}
 .r .x{min-width:0}.r .x em{display:block;font-style:normal;font-size:12px;line-height:1.4;font-weight:700;color:var(--acc);overflow-wrap:anywhere}.r .x b{display:block;font-size:14px;line-height:1.4;font-weight:700;overflow-wrap:anywhere}.r .x i{display:block;font-style:normal;font-size:11px;line-height:1.5;color:var(--ink2)}
@@ -60,7 +60,7 @@ main:not(.op) .tb,main:not(.op) .ps{display:none}.f.tb{display:grid;grid-templat
 /* 押せる所: 面のある行と、黄色の矢印。ただの文字には付けない。確認中の値は、リンクに見える下線でなく印で示す(演技のページ) */
 .dt .go li{padding:4px 0;border:0}.dt .go a{min-height:52px;padding:9px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card);font-weight:600}.dt .go a>div{flex:1;min-width:0}.dt .go small{font-weight:400}.dt .go a::after,.r::after{content:"";flex:none;width:8px;height:8px;border:solid var(--acc);border-width:2px 2px 0 0;transform:rotate(45deg)}
 .dt .pl a::before{content:"";flex:none;width:28px;height:28px;border-radius:50%;background:var(--acc) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%230f2138'%3E%3Cpath d='M8 5v14l11-7z'/%3E%3C/svg%3E") center/16px no-repeat}.dt .pl a::after{display:none}
-.yj,.yh,.yk{grid-column:1/-1}.yj{display:flex;flex-wrap:wrap;gap:6px}.yj button{min-width:44px;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:inherit;font:700 15px/1 inherit;font-family:inherit;cursor:pointer}.yh{margin:18px 0 0;font-size:17px;font-weight:800;scroll-margin-top:16px;outline:0}.yh small{margin-left:10px;font-size:12px;font-weight:400;color:var(--ink2)}.yk{margin:10px 0 0;font-size:14px;font-weight:800;color:var(--ink2);scroll-margin-top:16px;outline:0}.yh+.yk{margin-top:0} .yj{margin:0 0 4px}.yj.b button{border-radius:99px;padding:0 16px;font-size:14px}.yj small{font-size:11px;font-weight:400;color:var(--ink2)}.yh{margin-bottom:0}.g+.yh,.ym+.yh{margin-top:28px}.yh+.g{margin-top:12px}.ya{grid-column:1/-1;justify-self:center;min-height:44px;margin:6px 0;padding:0 20px;border:1px solid var(--line);border-radius:99px;background:var(--card);color:inherit;font-size:13px;font-weight:700;font-family:inherit;cursor:pointer}.c.mr.ym{display:flex;align-items:center;justify-content:center;width:fit-content;max-width:100%;min-height:44px;height:auto;padding:0 20px;border:1px solid var(--line);background:var(--card);white-space:normal;text-align:center}@media(min-width:900px){.yh,.yk{scroll-margin-top:72px}}
+.yj,.yh,.yr{grid-column:1/-1}.yr{display:flex;align-items:center;justify-content:space-between;min-height:44px}.yu{min-height:44px;padding:0 0 0 16px;border:0;background:none;color:var(--ink2);font-size:12px;font-weight:600;font-family:inherit;cursor:pointer}#evh{scroll-margin-top:16px;outline:0}.yj{display:flex;flex-wrap:wrap;gap:6px}.yj button{min-width:44px;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:inherit;font-size:15px;line-height:1;font-weight:700;font-family:inherit;cursor:pointer}.yh{margin:18px 0 0;font-size:17px;font-weight:800;scroll-margin-top:16px;outline:0}.yh small{display:inline-block;white-space:nowrap;margin-left:10px;font-size:12px;font-weight:400;color:var(--ink2)}.yk{margin:0;font-size:14px;font-weight:800;color:var(--ink2);scroll-margin-top:16px;outline:0}.yj{margin:0 0 4px}.yj.b button{border-radius:99px;padding:0 16px;font-size:14px}.yj small{font-size:11px;font-weight:400;color:var(--ink2)}.yh{margin-bottom:0}.g+.yh,.ym+.yh{margin-top:28px}.yh+.g{margin-top:12px}.ya{grid-column:1/-1;justify-self:center;min-height:44px;margin:6px 0;padding:0 20px;border:1px solid var(--line);border-radius:99px;background:var(--card);color:inherit;font-size:13px;font-weight:700;font-family:inherit;cursor:pointer}.c.mr.ym{display:flex;align-items:center;justify-content:center;width:fit-content;max-width:100%;min-height:44px;height:auto;padding:0 20px;border:1px solid var(--line);background:var(--card);white-space:normal;text-align:center}@media(min-width:900px){.yh,.yk,#evh{scroll-margin-top:72px}}
 .tl{display:grid;grid-template-columns:1fr 1fr;gap:8px}.tl a{display:flex;align-items:center;gap:8px;min-height:56px;padding:9px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card)}.tl b{flex:1;min-width:0;font-size:13px;line-height:1.4;font-weight:700;overflow-wrap:anywhere}.tl small{flex:none;font-size:11px;color:var(--ink2)}.tl a::after{content:"";flex:none;width:7px;height:7px;border:solid var(--acc);border-width:2px 2px 0 0;transform:rotate(45deg)}@media(max-width:899px){.tl a{flex-wrap:wrap;position:relative;padding-right:28px;gap:0}.tl b{flex:0 0 100%}.tl a::after{position:absolute;right:13px;top:50%;margin-top:-4px}}@media(min-width:900px){.tl{grid-template-columns:repeat(4,1fr);gap:10px}.tl b{font-size:14px}}@media(hover:hover){.tl a:hover{background:var(--tint);border-color:var(--acc)}}
 .r{position:relative;padding-right:20px}.r::after{position:absolute;right:4px;top:50%;margin-top:-4px}
 .dt .mt .c,.dt .tm .c{min-height:44px;margin:4px 0 6px;color:#fff;white-space:normal;font-size:14px}.dt .c::after{content:"";flex:none;width:7px;height:7px;border:solid var(--acc);border-width:2px 2px 0 0;transform:rotate(45deg);margin-left:4px}.dt .c{border-color:var(--line);background:var(--card);min-height:44px}
@@ -89,7 +89,7 @@ main:not(.op) .tb,main:not(.op) .ps{display:none}.f.tb{display:grid;grid-templat
               マーチングコミュニティ「MarchinZ（マーチンズ）」
             </p>
           </div>
-          <a href="/shows/" class="site-db-entry site-db-entry--sp">ショウ動画一覧</a>
+          <a href="/shows/" aria-current="page" class="site-db-entry site-db-entry--sp">ショウ動画一覧</a>
           <button
             type="button"
             id="site-mobile-nav-toggle"
@@ -102,7 +102,7 @@ main:not(.op) .tb,main:not(.op) .ps{display:none}.f.tb{display:grid;grid-templat
           </button>
         </div>
         <div class="site-brand-actions" id="site-brand-actions">
-          <a href="/shows/" class="site-db-entry">ショウ動画一覧</a>
+          <a href="/shows/" aria-current="page" class="site-db-entry">ショウ動画一覧</a>
           <a
             href="/#signup"
             class="site-brand-action-btn site-brand-action-btn--accent"
@@ -123,9 +123,9 @@ main:not(.op) .tb,main:not(.op) .ps{display:none}.f.tb{display:grid;grid-templat
 <nav class="site-nav" aria-label="サイト内ページ">
       <div class="site-nav-inner">
         <a href="/#top" data-page="mll" class="site-nav-link">TOP</a>
-        <a href="/#community/events" data-page="community" class="site-nav-link">コミュニティ</a>
         <a href="/#youtube" data-page="youtube" class="site-nav-link">YouTube</a>
         <a href="/#webmagazine" data-page="webmagazine" class="site-nav-link">メディア</a>
+        <a href="/#community/events" data-page="community" class="site-nav-link">コミュニティ</a>
         <a href="/#creators" data-page="creators" class="site-nav-link">クリエイター</a>
         <a href="/#ops" data-page="ops" class="site-nav-link">運営</a>
       </div>
@@ -163,6 +163,9 @@ main:not(.op) .tb,main:not(.op) .ps{display:none}.f.tb{display:grid;grid-templat
         <p class="site-mobile-drawer-section-label" id="site-mobile-drawer-pages-label">ページ一覧</p>
         <nav class="site-mobile-drawer-nav" aria-labelledby="site-mobile-drawer-pages-label">
           <a href="/#top" data-page="mll" class="site-mobile-drawer-nav-link">TOP</a>
+          <a href="/#youtube" data-page="youtube" class="site-mobile-drawer-nav-link">YouTube</a>
+          <a href="/shows/" aria-current="page" class="site-mobile-drawer-nav-link">ショウ動画一覧</a>
+          <a href="/#webmagazine" data-page="webmagazine" class="site-mobile-drawer-nav-link">メディア</a>
           <div class="site-mobile-drawer-nav-sub" role="group" aria-label="コミュニティ">
             <span class="site-mobile-drawer-nav-parent">コミュニティ</span>
             <a
@@ -194,9 +197,6 @@ main:not(.op) .tb,main:not(.op) .ps{display:none}.f.tb{display:grid;grid-templat
               >掲示板</a
             >
           </div>
-          <a href="/shows/" class="site-mobile-drawer-nav-link">ショウ動画一覧</a>
-          <a href="/#youtube" data-page="youtube" class="site-mobile-drawer-nav-link">YouTube</a>
-          <a href="/#webmagazine" data-page="webmagazine" class="site-mobile-drawer-nav-link">メディア</a>
           <a href="/#creators" data-page="creators" class="site-mobile-drawer-nav-link">クリエイター</a>
           <a href="/#ops" data-page="ops" class="site-mobile-drawer-nav-link">運営</a>
         </nav>
@@ -320,7 +320,7 @@ indexedDB.databases().then(function(l){if(!l.some(function(d){return d.name==="f
 <script src="db.js?v=9b8e521797"></script>
 <script>
 (function(){"use strict";
-var A=document.getElementById("app"),D=DB,S=[],E=Object.assign(Object.create(null),D.e),Q=null,lim=60,T0=document.title;
+var A=document.getElementById("app"),D=DB,S=[],E=Object.assign(Object.create(null),D.e),Q=null,lim=60,T0="ショウ動画一覧｜マーチングの大会結果・ショウタイトル｜MarchinZ";
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return"&#"+c.charCodeAt(0)+";"})}
 function N(s){return String(s||"").normalize("NFKC").toLowerCase().replace(/[\s・･\-‐－"“”'’]/g,"")}
 function yrs(f){return Object.keys(E).filter(function(k){return f(E[k])}).map(function(k){return E[k].y}).filter(function(y,i,a){return a.indexOf(y)===i}).sort().reverse()}
@@ -359,7 +359,7 @@ function many(label,a,al){return(al?"":'<div class="f ch">'+a.map(function(x){re
 function head(o){
  var sc=o.tab==="h";
  function mo(u,t,on){var a='<a href="'+esc(U(u))+'"'+(on?' aria-current="page"':"")+">"+t+"</a>";return on?"<h1>"+a+"</h1>":a}
- return'<div class="hd"><nav class="mo" aria-label="表示の切り替え">'+mo({q:sc?"":o.q},"ショウ動画一覧",!o.db)+mo({db:1,q:sc?"":o.q},"マーチングデータベース",!!o.db)+"</nav><p>"+(sc?"<b>"+D.h.length.toLocaleString()+"</b>件":"<b>"+(o.db?D.n:D.vn).toLocaleString()+"</b>"+(o.db?"こ":"本")+"<span> ・ <b>"+(o.db?D.tn:D.vt).toLocaleString()+"</b>団体 ・ "+yl(o)[yl(o).length-1]+"–"+YS[0]+"</span>")+'</p><button type="button" class="fb" id="fb" aria-expanded="'+A.classList.contains("op")+'"><span>'+esc([sc&&"開催の記録",o.c,o.ar,o.y].filter(Boolean).join("・")||"絞り込む")+'</span></button></div><label class="q"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg><input id="q" type="search" autocomplete="off" enterkeyhint="search" aria-label="探す" placeholder="'+(sc?"大会名・会場・年で探す":"団体・ショウ・曲で探す")+'" value="'+esc(o.q)+'"><button id="x" aria-label="消す"'+(o.q?"":" hidden")+'>×</button></label>'+(o.db?'<div class="f tb">'+chip({db:1,c:o.c},"結果とショウ",!sc)+chip({tab:"h"},"開催の記録",sc)+"</div>":"")}
+ return'<div class="hd"><nav class="mo" aria-label="表示の切り替え">'+mo({q:sc?"":o.q},"ショウ動画一覧",!o.db)+mo({db:1,q:sc?"":o.q},"マーチングデータベース",!!o.db)+"</nav><p>"+(sc?"<b>"+D.h.length.toLocaleString()+"</b>件":"<b>"+(o.db?D.n:D.vn).toLocaleString()+"</b>本<span> ・ <b>"+(o.db?D.tn:D.vt).toLocaleString()+"</b>団体 ・ "+yl(o)[yl(o).length-1]+"–"+YS[0]+"</span>")+'</p><button type="button" class="fb" id="fb" aria-expanded="'+A.classList.contains("op")+'"><span>'+esc([sc&&"開催の記録",o.c,o.ar,o.y].filter(Boolean).join("・")||"絞り込む")+'</span></button></div><label class="q"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg><input id="q" type="search" autocomplete="off" enterkeyhint="search" aria-label="探す" placeholder="'+(sc?"大会名・会場・年で探す":"団体・ショウ・曲で探す")+'" value="'+esc(o.q)+'"><button id="x" aria-label="消す"'+(o.q?"":" hidden")+'>×</button></label>'+(o.db?'<div class="f tb">'+chip({db:1,c:o.c},"結果とショウ",!sc)+chip({tab:"h"},"開催の記録",sc)+"</div>":"")}
 function filt(o){return many("大会の種類",[[{db:o.db,q:o.q,y:o.y},"すべての大会",!o.c,"o"]].concat(CO.map(function(c){return[{db:o.db,q:o.q,y:o.y,c:c},CN[c]||c,o.c===c,"o"]})))+many("年度",[[{db:o.db,q:o.q,c:o.c},"全年度",!o.y,"o"]].concat(yl(o).map(function(y){return[{db:o.db,q:o.q,c:o.c,y:y},y+"年度",o.y===y,"o"]})),1)}
 function ok(e,o){return(o.db||M(e))&&(!o.c||e.c===o.c)&&(!o.y||e.y===o.y)}
 function home(o){
@@ -378,8 +378,8 @@ function list(o){
  evs2(o,ev)+dbl(o)+note()}
 /* 大会の一覧。種類を選んでいない時は、協会・マーチング祭・MIX3・DCJ・DCI の順の見出しに分け、それぞれ新しい大会から */
 function evs2(o,ev){
- function card(e){var s=e.h?{h:e.h}:"";return'<a class="k'+(s||!e.k?"":" nv")+'" href="'+U({e:e.id,v:o.db?"":1})+'">'+(s?th(s,1):"")+"<span><em>"+(day(e.d)||e.y+"年度 ・ 開催日は未確認")+"</em><b>"+esc(e.n)+"</b><i>"+(!o.db?"動画 "+M(e)+"本":e.k?e.k+(e.z?"演技(分かっている団体だけ)":"演技"):e.x||"結果は未登録")+(e.v?" ・ "+esc(e.v):"")+"</i></span></a>"}
- var Y=window.MZYOMI,k=matchMedia("(max-width:899px)").matches?4:8,S=CO.map(function(c){return{c:c,t:CN[c]||c,l:ev.filter(function(e){return e.c===c})}}).filter(function(s){return s.l.length}),h='<div class="h"><h2>大会</h2><span>'+ev.length.toLocaleString()+"大会</span></div>";
+ function card(e){var s=e.h?{h:e.h}:"";return'<a class="k'+(s||!e.k?"":" nv")+'" href="'+U({e:e.id,v:o.db?"":1})+'">'+(s?th(s):"")+"<span><em>"+(day(e.d)||e.y+"年度 ・ 開催日は未確認")+"</em><b>"+esc(e.n)+"</b><i>"+(!o.db?"動画 "+M(e)+"本":e.k?e.k+(e.z?"演技(分かっている団体だけ)":"演技"):e.x||"結果は未登録")+(e.v?" ・ "+esc(e.v):"")+"</i></span></a>"}
+ var Y=window.MZYOMI,k=matchMedia("(max-width:899px)").matches?4:8,S=CO.map(function(c){return{c:c,t:CN[c]||c,l:ev.filter(function(e){return e.c===c})}}).filter(function(s){return s.l.length}),h='<div class="h"><h2 id="evh" tabindex="-1">大会</h2><span>'+ev.length.toLocaleString()+"大会</span></div>";
  if(o.c||S.length<2)return h+'<div class="g">'+ev.slice(0,lim).map(card).join("")+"</div>"+(ev.length>lim?'<button class="c mr" id="mr">もっと見る</button>':"");
  return h+Y.bar(S.map(function(s){return["e"+s.t,s.c===SR[0]?"協会":s.t,s.l.length]}),"大会の種類へ移動"," b")+S.map(function(s){return Y.head(s.t,s.l.length.toLocaleString()+"大会 ・ 新しい順").replace('data-yk="','data-yk="e')+'<div class="g">'+s.l.slice(0,k).map(card).join("")+"</div>"+(s.l.length>k?'<a class="c mr ym" href="'+esc(U({db:o.db,y:o.y,c:s.c}))+'">'+s.t+"の大会をすべて見る("+s.l.length.toLocaleString()+")</a>":"")}).join("")}
 /* 団体の一覧。国内をあいうえお順、その下に海外をアルファベット順(並べ方は yomi.js)。押すと団体ページ、ページの無い団体はその団体の演技へ */
@@ -474,8 +474,11 @@ A.addEventListener("click",function(e){var fb=e.target.closest("#fb");if(fb){fb.
  if(e.target.closest('a[href^="#"]')){inn++;pop=false;sc[cur]=scrollY}});
 addEventListener("popstate",function(){pop=true;if(DG&&DG.open)DG.close()});
 if("scrollRestoration"in history)history.scrollRestoration="manual";
-var clicked=false;document.addEventListener("click",function(e){var a=e.target.closest('a[href^="#"]');if(a)clicked=true},true);
-addEventListener("hashchange",function(){if(clicked)history.replaceState({mzIn:1},"");var was=new URLSearchParams(cur.slice(1)),now=read(),same=!now.e&&!now.s&&!was.get("e")&&!was.get("s")||now.e&&was.get("e")===now.e;if(!clicked||!same)lim=clicked?60:lim;cur=location.hash;var y=clicked?(same?scrollY:0):(sc[cur]||0);clicked=false;draw();scrollTo(0,y);fill(function(){draw();scrollTo(0,y)})});
+var clicked=false,toEv=false;document.addEventListener("click",function(e){var a=e.target.closest('a[href^="#"]');if(a){clicked=true;toEv=a.classList.contains("ym")}},true);
+addEventListener("hashchange",function(){if(clicked)history.replaceState({mzIn:1},"");var was=new URLSearchParams(cur.slice(1)),now=read(),same=!now.e&&!now.s&&!was.get("e")&&!was.get("s")||now.e&&was.get("e")===now.e;if(!clicked||!same)lim=clicked?60:lim;cur=location.hash;var y=clicked?(same?scrollY:0):(sc[cur]||0);clicked=false;
+ /* 「◯◯の大会をすべて見る」で開いた時は、大会の見出しから見せる */
+ var ev=toEv;toEv=false;function put(){draw();var h=ev&&document.getElementById("evh");if(h){h.focus({preventScroll:true});h.scrollIntoView()}else scrollTo(0,y)}
+ put();fill(put)});
 if(!history.state&&window.top===window&&history.length>1&&document.referrer.indexOf(location.origin+"/")===0)history.replaceState({mzIn:1},"");
 draw();fill(draw)})();
 </script></body></html>

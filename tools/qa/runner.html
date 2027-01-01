@@ -13233,33 +13233,53 @@ async function countSamples(ns, file, fromSec) {
       if (!res) return null;
       const d = new DOMParser().parseFromString(await res.text(), "text/html");
       const g = (n) => (d.querySelector(`meta[property="${n}"]`) || {}).content || "";
-      return { t: g("og:title"), d: g("og:description"), i: g("og:image"), u: g("og:url").slice(url.origin.length) };
+      return { n: d.scripts.length, t: g("og:title"), d: g("og:description"), i: g("og:image"), u: g("og:url").slice(url.origin.length) };
     };
-    const want = async (u, title, vid, back) => {
+    const want = async (u, title, vid, back, desc) => {
       const c = await card(u);
       if (!c) throw new Error(u + " のカードが無い");
       if (c.t !== title + "｜MarchinZ") throw new Error(u + " のタイトルが違う: " + c.t);
       if (!c.i.includes("ytimg.com/vi/" + vid)) throw new Error(u + " の絵が違う: " + c.i);
       if (!c.u.endsWith(back)) throw new Error(u + " の戻り先が違う: " + c.u);
+      if (!desc.test(c.d)) throw new Error(u + " の説明が違う: " + c.d);
+      return c;
     };
-    await want("/?m=68woRgK2gNo.4649", "上久保ダンスバトンクラブ", "68woRgK2gNo", "#videos");
-    await want("/?o=o1vxoro1", "SARUKA BRASS TEAM", "68woRgK2gNo", "#videos");
-    await want("/?ev=" + encodeURIComponent("2026 スリークロス Div.1 FINAL"), "2026 スリークロス Div.1 FINAL", "", "#top");
-    await want("/shows/?s=mix3-2025-07-5efc18cc", "全日本打楽器同好会 2025 スリークロス 山形OPEN", "492JImpOJTc", "mix3-2025-07-5efc18cc");
-    await want("/shows/?e=mix3-2026-02", "2026 スリークロス 青森OPEN", "68woRgK2gNo", "mix3-2026-02");
+    await want("/?m=68woRgK2gNo.4649", "上久保ダンスバトンクラブ", "68woRgK2gNo", "#videos", /青森OPEN/);
+    /* 秒がずれたリンクは、動画だけの分を使う */
+    if (!(await card("/?m=68woRgK2gNo.999999"))) throw new Error("秒がずれたリンクにカードが出ない");
+    await want("/?o=o1vxoro1", "SARUKA BRASS TEAM", "68woRgK2gNo", "#videos", /のショウ動画 \d+本/);
+    await want("/?ev=" + encodeURIComponent("2026 スリークロス Div.1 FINAL"), "2026 スリークロス Div.1 FINAL", "", "#top", /のショウ動画 \d+本/);
+    await want("/shows/?s=mix3-2025-07-5efc18cc", "全日本打楽器同好会 2025 スリークロス 山形OPEN", "492JImpOJTc", "mix3-2025-07-5efc18cc", /^2025\.\d\d\.\d\d ・ 動画/);
+    await want("/shows/?e=mix3-2026-02", "2026 スリークロス 青森OPEN", "68woRgK2gNo", "mix3-2026-02", /動画 \d+本 ・ \d+演技の記録/);
+    /* 中止の大会に「動画・結果」とは書かない */
+    const all = Object.assign({}, ...(await Promise.all([...Array(64).keys()].map(async (i) => (await fetch(`../../cards/${i}.json`, { cache: "no-store" })).json()))));
+    const off = Object.entries(JSON.parse(/window\.DB=(.*);\n/.exec(await (await fetch("../../shows/db.js", { cache: "no-store" })).text())[1]).e).filter(([, e]) => e.x === "中止");
+    if (!off.length || off.some(([id]) => !/中止/.test(all["e:" + id][1]) || /動画/.test(all["e:" + id][1]))) throw new Error("中止の大会のカードの説明が違う");
+    /* リンクに付いた文字が、ページの中で動かない */
+    const n0 = new DOMParser().parseFromString(await (await fetch("../../index.html", { cache: "no-store" })).text(), "text/html").scripts.length, xs = await card("/?o=o1vxoro1&x=" + encodeURIComponent('"><script>window.__x=1<' + "/script>") + "&y='><b>");
+    if (xs.n !== n0) throw new Error("リンクの文字がタグになる");
+    /* 絵の置き場所が返事をしない時も、ページは出す */
+    const real = window.fetch; window.fetch = (u, o) => String(u).includes("maxresdefault") ? new Promise((_, no) => o?.signal?.addEventListener("abort", () => no(new Error("時間切れ")))) : real(u, o);
+    try { const c = await Promise.race([card("/?m=68woRgK2gNo"), new Promise((r) => setTimeout(r, 6000, "止まる"))]); if (c === "止まる" || !c.i.includes("hqdefault")) throw new Error("絵の返事が無いと、ページまで止まる"); } finally { window.fetch = real; }
+    if (m.config.onError !== "bypass" || m.config.path.join() !== "/,/index.html,/shows/,/shows/index.html") throw new Error("カードの関数が動く場所、または失敗した時の決まりが違う");
     for (const u of ["/", "/shows/", "/?m=zzzzzzzzzzz", "/shows/?e=nothing"]) if (await card(u)) throw new Error(u + " は元のページのままにする");
     const page = await (await fetch("../../shows/index.html", { cache: "no-store" })).text();
     if (!page.includes('u="https://marchinz.netlify.app/shows/?"')) throw new Error("/shows/ の共有リンクが # の形のまま(カードが出ない)");
-    if (!/history\.replaceState\([^)]*location\.search\.slice\(1\)\)/.test(page)) throw new Error("?s= で開いた時に、ページが出ない");
+    const fr = document.createElement("iframe"); fr.style.cssText = "position:fixed;left:-9999px;width:375px;height:700px"; document.body.appendChild(fr);
+    try { fr.src = "../../shows/index.html?s=mix3-2025-07-5efc18cc"; const h1 = () => fr.contentDocument?.querySelector("#app .d2 .tm")?.textContent || ""; for (let i = 0; i < 200 && !h1(); i++) await new Promise((r) => setTimeout(r, 50)); if (!h1().includes("全日本打楽器同好会")) throw new Error("?s= で開いた時に、その演技が出ない"); if (!/T0="ショウ動画一覧/.test(page)) throw new Error("一覧の題名が、カードの題名のままになる"); } finally { fr.remove(); }
   });
   await test("実配信ファイル: ショウ動画一覧のヘッダーとフッターが本体と同じ(v2.59.0)", async () => {
     const parse = async (u) => new DOMParser().parseFromString(await (await fetch(u, { cache: "no-store" })).text(), "text/html");
     const home = await parse("../../index.html"), page = await parse("../../shows/index.html");
-    const links = (d, sel) => [...d.querySelectorAll(sel)].filter((a) => !a.dataset.adminOnly && a.getAttribute("href") !== "#videos").map((a) => a.getAttribute("href").replace(/^\/#/, "#") + " " + a.textContent.trim()).join("|");
+    const links = (d, sel) => [...d.querySelectorAll(sel)].filter((a) => !a.dataset.adminOnly && a.getAttribute("href") !== "#videos").map((a) => a.getAttribute("href").replace(/^\/#/, "#") + " " + a.textContent.trim()).sort().join("|");
     for (const sel of [".site-nav a", ".mz-footer-grid a", ".mz-tabbar a", ".site-mobile-drawer-nav a"]) {
       if (!links(page, sel)) throw new Error(sel + " が無い");
       if (links(page, sel) !== links(home, sel)) throw new Error(sel + " が本体と違う。scripts/build_chrome.py で作り直す");
     }
+    /* 並びは、本体が表示の時に並べ替えた後(初期値)と同じ。今いるページの印もある */
+    const ord = [...page.querySelectorAll(".site-nav a")].map((a) => a.dataset.page).join(), fan = JSON.parse(/fan:\s*(\[.*?\])/.exec(await (await fetch("../../marchinz-usertype-ui.js", { cache: "no-store" })).text())[1]).filter((p) => ord.split(",").includes(p)).join();
+    if (ord !== fan) throw new Error("メニューの並びが本体と違う: " + ord);
+    if (![...page.querySelectorAll(".site-db-entry")].every((a) => a.getAttribute("aria-current") === "page")) throw new Error("「ショウ動画一覧」に今いるページの印が無い");
     const ver = home.documentElement.dataset.mzVersion;
     if (!page.getElementById("mz-footer-version").textContent.includes(ver)) throw new Error("フッターの版番が本体(" + ver + ")と違う。scripts/build_chrome.py で作り直す");
     if (page.querySelector('a[href="/#videos"]')) throw new Error("本体で隠している大会動画への入口が出ている");
@@ -13342,6 +13362,20 @@ async function countSamples(ns, file, fromSec) {
       if (d.querySelector("#swW [data-yo]") && d.querySelectorAll("#swW [data-e]").length >= num()) throw new Error("「すべて見る」があるのに全部出ている");
       openAll(); if (d.querySelectorAll("#swW [data-e]").length !== num() || num() !== Object.keys(E).length) throw new Error("大会の数が合わない");
       d.querySelector("#swW [data-e]").click(); if (checks()) throw new Error("大会の中にチェックがある");
+      const ey = [...d.querySelectorAll("#swW [data-e]")].length; if (ey) throw new Error("大会を開いても一覧が残る");
+      d.querySelector("#swS [data-back]").click();
+      for (const k of want) { const ys = []; let on = false; d.querySelectorAll("#swW > *").forEach(x => { if (x.matches(".yh")) on = x.dataset.yk === k; else if (on && x.dataset.e) ys.push(+E[x.dataset.e].y); }); if (!ys.length || ys.some((y, i) => i && y > ys[i - 1])) throw new Error(k + "の大会が新しい順でない: " + ys); }
+      /* 長い一覧の途中で押すと、開いた所の頭が見える。戻ると、押した行の位置へ帰る */
+      for (const [tab, sel] of [["team", "[data-o]"], ["event", "[data-e]"]]) {
+        d.querySelector(`#swF [data-m="${tab}"]`).click(); const l = d.querySelectorAll("#swW " + sel), x = l[l.length - 5], id = x.dataset.o || x.dataset.e;
+        x.scrollIntoView({ block: "center", behavior: "instant" }); await nap(60); const y0 = x.getBoundingClientRect().top; x.click(); await nap(120);
+        const bk = d.querySelector("#swS [data-back]"), r = bk.getBoundingClientRect(); if (r.top < 0 || r.top > w.innerHeight || d.activeElement !== bk) throw new Error(tab + ": 開いた中身が画面の外: " + r.top);
+        bk.click(); await nap(120); const b = [...d.querySelectorAll("#swW " + sel)].find(x => (x.dataset.o || x.dataset.e) === id); if (Math.abs(b.getBoundingClientRect().top - y0) > 2) throw new Error(`${tab}: 戻っても元の位置でない: ${y0} → ${b.getBoundingClientRect().top}`);
+      }
+      /* 年で絞ると、本数もその年だけ。開いた件数と同じ */
+      d.querySelector('#swF [data-m="team"]').click(); const Yr = d.querySelector("#swY"); Yr.value = "2026"; Yr.dispatchEvent(new w.Event("change", { bubbles: true }));
+      const ipu = [...d.querySelectorAll("#swW [data-o]")].find(x => /^IPU/.test(name(x))), yn = MZ.teams[ipu.dataset.o].rows.filter(r => r.y === "2026").length; if (+ipu.querySelector("small").textContent.replace(/\D/g, "") !== yn) throw new Error("年で絞った本数でない");
+      ipu.click(); if (num() !== yn || !d.querySelector("#swV [data-ay]")) throw new Error("年で絞ったまま開かない: " + num()); d.querySelector("#swV [data-ay]").click(); if (num() !== MZ.teams[ipu.dataset.o].rows.length) throw new Error("すべての年に戻らない");
       /* 団体のページで「POVを含む」を押しても、団体と大会の一覧には POV が入らない */
       const lab = d.createElement("div"); lab.innerHTML = w.MZShow.pvBox(); d.body.appendChild(lab); const pvb = lab.querySelector("input");
       pvb.click(); const on1 = w.MZShow.build().teamList.length; w.MZShow.evs(); d.querySelector('#swF [data-m="team"]').click();
@@ -13392,6 +13426,11 @@ async function countSamples(ns, file, fromSec) {
       /* 大会も、決めた順の見出し */
       const eh = [...d.querySelectorAll('#app .yh[data-yk^="e"]')].map(x => x.dataset.yk.slice(1)).join(); if (eh !== "日本マーチングバンド協会,マーチング祭,MIX3,DCJ,DCI・海外") throw new Error("大会の見出しの順が違う: " + eh);
       d.querySelector('#app [data-yj="eDCJ"]').click(); if (d.activeElement !== d.querySelector('#app [data-yk="eDCJ"]')) throw new Error("大会の見出しへ動かない");
+      /* 「◯◯の大会をすべて見る」は、大会の見出しから見せる */
+      const ym = [...d.querySelectorAll("#app .ym")].pop(); ym.scrollIntoView({ block: "center" }); ym.click(); await nap(400);
+      const top = d.querySelector("#evh").getBoundingClientRect().top; if (top < 0 || top > 120) throw new Error("「すべて見る」で大会の見出しが見えない: " + top);
+      w.history.back(); for (let i = 0; i < 100 && !d.querySelector("#app .ym"); i++) await nap(50);
+      if (!d.title.startsWith("ショウ動画一覧")) throw new Error("一覧の題名が違う: " + d.title);
       const go = async (h, ok) => { w.location.hash = h; for (let i = 0; i < 100 && !(ok() && cnt()); i++) await nap(50); };
       const n9 = cnt(); await go("#y=2026", () => cnt() !== n9); same(/-2026-/, "2026年度");
       await go("#c=" + encodeURIComponent("スリークロス"), () => !d.querySelector('#app .yh[data-yk^="e"]')); same(/^mix3-/, "MIX3だけ");

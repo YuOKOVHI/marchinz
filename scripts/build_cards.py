@@ -32,7 +32,7 @@ JS = """async () => {
   MZ.rows.forEach(r => { ms.add(S.mid(r)); ms.add(r.vid); });
   for (const m of ms) {
     const c = S.cardOf(m);
-    if (c) out["m:" + m] = [c.name, [c.ev, day(c.date)].filter(Boolean).join(" ・ ") || "MarchinZのショウ動画", c.vid];
+    if (c) out["m:" + m] = [c.name, [c.ev || "マーチング動画", day(c.date)].filter(Boolean).join(" ・ "), c.vid];
   }
   for (const id in MZ.teams) {
     const t = MZ.teams[id], h = S.hero(t.rows), n = t.rows.slice().sort((a, b) => a.date < b.date ? 1 : -1);
@@ -47,6 +47,13 @@ JS = """async () => {
   const byKey = {}; MZ.rows.forEach(r => byKey[r.vid + "@" + r.t] = r.tid);
   return { out, byKey };
 }"""
+
+
+def about(e):
+    """大会の説明。実際にある物だけを書く"""
+    has = ["動画 %d本" % e["m"]] if e["m"] else []
+    has += ["%d演技の記録" % e["k"]] if e["k"] else [e["x"] or "開催の記録"]
+    return " ・ ".join([e["d"].replace("-", ".") or e["y"] + "年度"] + has)
 
 
 def main():
@@ -77,17 +84,16 @@ def main():
 
     # ショウのデータベース(/shows/ の共有ボタンと同じ言葉)
     db = json.loads(re.search(r"window\.DB=(.*);\n", open(R + "/shows/db.js", encoding="utf-8").read())[1])
-    ev_pic, ev_n = {}, {}
+    ev_pic = {}
     for y in db["yv"]:
         for s in json.load(open(R + "/shows/y/%s.json" % y, encoding="utf-8")):
             e, vid = db["e"][s["e"]], s["l"][0][0] if s.get("l") else ""
-            ev_n[s["e"]] = ev_n.get(s["e"], 0) + 1
             if vid:
                 ev_pic.setdefault(s["e"], vid)
             title = s["t"] + ("「%s」" % s["w"] if s.get("w") else "") + " " + e["n"]
-            cards["s:%s-%s" % (s["e"], s["id"])] = [title, " ・ ".join(x for x in (e["n"], s.get("d", "").replace("-", ".")) if x), vid]
+            cards["s:%s-%s" % (s["e"], s["id"])] = [title, " ・ ".join(x for x in (s.get("d", "").replace("-", ".") or e["y"] + "年度", "・".join(w for w, x in (("動画", vid), ("得点", s.get("s")), ("使用曲", s.get("m"))) if x)) if x), vid]
     for eid, e in db["e"].items():
-        cards["e:" + eid] = [e["n"], "%sの結果・ショウタイトル・動画" % e["n"], ev_pic.get(eid, "")]
+        cards["e:" + eid] = [e["n"], about(e), ev_pic.get(eid, "")]
 
     os.makedirs(R + "/cards", exist_ok=True)
     parts = [{} for _ in range(64)]
