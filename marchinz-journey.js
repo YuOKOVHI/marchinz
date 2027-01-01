@@ -12,11 +12,11 @@
 
   var LEAFLET_CSS = "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.min.css";
   var LEAFLET_JS = "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.min.js";
-  // CARTO Positron: ミニマルなライトグレー基調(イベントマップと共通デザイン)
-  var TILE_URL = "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png";
+  // Esri Light Gray Canvas(イベントマップと共通。CARTO はキー無しだと透かしを返すため 2027-01-01 に変更)
+  var TILE_URL = "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}";
   var TILE_ATTR =
-    '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; <a href="https://carto.com/attributions">CARTO</a>';
-  var TILE_OPTS = { attribution: TILE_ATTR, subdomains: "abcd", maxZoom: 19 };
+    '&copy; Esri, HERE, Garmin, OpenStreetMap';
+  var TILE_OPTS = { attribution: TILE_ATTR, maxZoom: 19, maxNativeZoom: 16 };
   var JAPAN_BOUNDS = [[22.0, 120.0], [47.5, 151.0]];
 
   var PREF_COORDS = {

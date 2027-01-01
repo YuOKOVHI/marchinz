@@ -3398,13 +3398,13 @@ body {
 }
 
 /* ==========================================================================
-   ベースマップのデザイン刷新(CARTO Positron 採用 + ブランド馴染みトーン)
+   ベースマップのデザイン(Esri Light Gray Canvas + ブランド馴染みトーン。2027-01-01 CARTO から変更)
    ========================================================================== */
 
-/* タイルをほんのり温かいブランドトーンへ(彩度を落として紙のような質感に) */
+/* グレーの海を淡い青へ寄せる(白い陸はそのまま)。前の CARTO Positron に近い、やわらかい見た目に */
 .mz-event-map .leaflet-tile-pane,
 .mz-journey-map .leaflet-tile-pane {
-  filter: saturate(0.82) sepia(0.05) contrast(1.02);
+  filter: sepia(0.35) hue-rotate(178deg) saturate(1.5) brightness(1.06) contrast(0.96);
 }
 
 /* 海(タイル外)の色をサイト背景と調和させる */

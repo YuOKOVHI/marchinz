@@ -3618,6 +3618,7 @@
       if (btn) btn.disabled = atLast || total === 0;
     });
     syncUrlState();
+    document.dispatchEvent(new CustomEvent("mz:videos-render")); // 団体ページ(shows/team.js)が受け取る
   }
 
   function setResultsLoading(loading) {
@@ -3782,7 +3783,7 @@
     }
     return new Promise((resolve) => {
       const script = document.createElement("script");
-      script.src = "data.inline.js?v=data-ff1236e7422b";
+      script.src = "data.inline.js?v=data-2e87eab6e798";
       script.async = true;
       script.onload = () => resolve(window.__MARCHINZ_DATA || null);
       script.onerror = () => resolve(null);

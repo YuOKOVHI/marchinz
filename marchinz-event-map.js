@@ -9,11 +9,12 @@
 (function () {
   "use strict";
 
-  // CARTO Positron: ミニマルなライトグレー基調でブランド色のピンが主役になる(無料・要帰属表記)
-  var TILE_URL = "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png";
+  // Esri Light Gray Canvas(白い陸・文字なしのミニマルな地図。キー不要・要帰属表記)。色味は CSS で淡い青へ寄せる。
+  // 2027-01-01: それまでの CARTO は、キー無しの読み込みに「API KEY REQUIRED」の透かしだけを返すようになった。
+  var TILE_URL = "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}";
   var TILE_ATTR =
-    '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; <a href="https://carto.com/attributions">CARTO</a>';
-  var TILE_OPTS = { attribution: TILE_ATTR, subdomains: "abcd", maxZoom: 19 };
+    '&copy; Esri, HERE, Garmin, OpenStreetMap';
+  var TILE_OPTS = { attribution: TILE_ATTR, maxZoom: 19, maxNativeZoom: 16 };
   /** 日本周辺に視点を固定(大陸側へ迷子にならない) */
   var JAPAN_BOUNDS = [[22.0, 120.0], [47.5, 151.0]];
 

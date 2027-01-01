@@ -5,7 +5,7 @@
  * 地図タイル+軌跡+アバター+停留カードを再描画し、canvas.captureStream + MediaRecorder で録画する。
  *
  * CORS メモ(2026-07-08 更新):
- *   - CARTO タイル / lh3.googleusercontent.com(Googleアバター) … crossOrigin="anonymous" で taint なし
+ *   - Esri タイル / lh3.googleusercontent.com(Googleアバター) … crossOrigin="anonymous" で taint なし
  *   - firebasestorage.googleapis.com(Note写真・アップロードアバター) … バケットに CORS 設定済み
  *     (marchinz.netlify.app + localhost:8000/8123 に GET 許可。docs/OPS_GUIDE.md「Storage CORS」参照)
  *     → 通常は taint せず写真が動画に写る。未許可オリジンや設定退行時は crossOrigin ロードに失敗し、
@@ -19,7 +19,7 @@
   var MAP_Y = 190;
   var MAP_H = 1200;
   var CARD_Y = MAP_Y + MAP_H + 40; // 1430
-  var TILE_URL_TPL = "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}@2x.png";
+  var TILE_URL_TPL = "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}"; // Esri Light Gray Canvas(CORS可)
   var SUBS = ["a", "b", "c", "d"];
   var FPS = 30;
   var INTRO_MS = 1500;
@@ -529,7 +529,7 @@
 
         // 帰属表記(タイル利用規約上、動画にも必須)
         ctx.font = "500 22px " + FONT;
-        var attr = "© OpenStreetMap © CARTO";
+        var attr = "Tiles © Esri";
         var aw = ctx.measureText(attr).width + 28;
         ctx.fillStyle = "rgba(255,255,255,0.85)";
         roundRect(ctx, W - aw - 14, MAP_H - 46, aw, 34, 8);

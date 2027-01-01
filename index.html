@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ja" data-mz-version="2.49.0" data-mz-channel="beta">
+<html lang="ja" data-mz-version="2.50.0" data-mz-channel="beta">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -103,7 +103,9 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/cropperjs@1.6.2/dist/cropper.min.css" />
     <link rel="stylesheet" href="vendor/fontawesome/css/all.min.css?v=1.25.64" />
     <link rel="stylesheet" href="styles.css?v=2.37.0" />
-    <link rel="stylesheet" href="marchinz-brushup.css?v=2.38.0" />
+    <link rel="stylesheet" href="marchinz-brushup.css?v=2.50.0" />
+    <link rel="stylesheet" href="shows/top.css?v=2.50.0" />
+    <link rel="stylesheet" href="shows/team.css?v=2.50.0" />
     <!-- Microsoft Clarity -->
     <script type="text/javascript">
       (function(c,l,a,r,i,t,y){
@@ -142,6 +144,7 @@
               マーチングコミュニティ「MarchinZ（マーチンズ）」
             </p>
           </div>
+          <a href="/shows/" class="site-db-entry site-db-entry--sp"><i class="fa-solid fa-database" aria-hidden="true"></i>データベース</a>
           <button
             type="button"
             id="site-mobile-nav-toggle"
@@ -154,6 +157,7 @@
           </button>
         </div>
         <div class="site-brand-actions" id="site-brand-actions">
+          <a href="/shows/" class="site-db-entry"><i class="fa-solid fa-database" aria-hidden="true"></i>データベース</a>
           <a
             href="#signup"
             class="site-brand-action-btn site-brand-action-btn--accent"
@@ -170,6 +174,7 @@
           >
         </div>
         <div class="site-brand-user-area" id="site-brand-user-area" hidden>
+          <a href="/shows/" class="site-db-entry"><i class="fa-solid fa-database" aria-hidden="true"></i>データベース</a>
           <a
             href="#profile"
             class="site-brand-user-profile-link"
@@ -390,6 +395,7 @@
             >
           </div>
           <a href="#videos" data-page="videos" class="site-mobile-drawer-nav-link">大会動画</a>
+          <a href="/shows/" class="site-mobile-drawer-nav-link">ショウデータベース</a>
           <a href="#youtube" data-page="youtube" class="site-mobile-drawer-nav-link">YouTube</a>
           <a href="#webmagazine" data-page="webmagazine" class="site-mobile-drawer-nav-link">メディア</a>
           <a href="#creators" data-page="creators" class="site-mobile-drawer-nav-link">クリエイター</a>
@@ -817,6 +823,25 @@
         </div>
       </div>
     </div>
+
+    <!-- トップのショウ動画エリア(shows/top.js)と団体ページ(shows/team.js)。main の幅に縛られないよう外に置く -->
+<section class="sw" id="mz-show-wall" aria-label="ショウ動画">
+ <div class="sw-in">
+  <div class="sw-row">
+   <div class="sw-h"><h2>ショウ動画</h2><p aria-live="polite"><b id="swN"></b> <span id="swU">本</span></p></div>
+   <label class="sw-q"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input id="swQ" type="search" placeholder="団体名・大会名で探す" aria-label="団体名・大会名で探す" autocomplete="off" enterkeyhint="search"><button id="swX" type="button" aria-label="消す" hidden><i class="fa-solid fa-xmark"></i></button></label>
+  </div>
+  <div class="sw-f" id="swF"></div>
+  <div class="sw-f sw-s" id="swS"></div>
+ </div>
+ <div class="sw-wrap"><button class="sw-ar l" type="button" aria-label="前へ" hidden><i class="fa-solid fa-chevron-left"></i></button><div class="sw-wall" id="swW" tabindex="-1"></div><button class="sw-ar r" type="button" aria-label="次へ"><i class="fa-solid fa-chevron-right"></i></button></div>
+ <div class="sw-in sw-ft"><span id="swM"></span><a id="swA"><span id="swAt">一覧で見る</span> <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a></div>
+</section>
+    <script>
+      /* トップ以外のページを直接開いた時は、ショウ動画エリアを最初から出さない */
+      (function(){var w=document.getElementById("mz-show-wall"),p=(location.hash||"#top").slice(1).split(/[?\/]/)[0];if(p!=="top"&&p!=="mll"&&p!=="")w.hidden=true})();
+    </script>
+    <div id="mz-team" role="region" aria-labelledby="mz-team-h" hidden></div>
 
     <main>
       <div id="page-login" class="page page-auth-entry" hidden>
@@ -1512,7 +1537,7 @@
             </div>
           </section>
 
-          <section class="mll-lp-band mz-gate-band" aria-labelledby="mz-gate-h" data-mll-top-guest-only hidden>
+          <section class="mll-lp-band mz-gate-band" aria-labelledby="mz-gate-h" hidden>
             <div class="mll-lp-container">
               <h2 id="mz-gate-h" class="mll-lp-section-head">あなたに合わせた、3つの入口。</h2>
               <p class="mll-lp-section-sub">観る人も、演じる人も、つくる人も。よく使う機能へ、ここからまっすぐ。</p>
@@ -1649,16 +1674,6 @@
                 <a href="#youtube" data-page="youtube" class="mz-top-more-link">チャンネル一覧へ →</a>
               </div>
               <div id="mz-top-yt-grid" class="mz-video-grid" hidden></div>
-            </div>
-          </section>
-
-          <section class="mll-lp-band" data-mz-top-section="videos" hidden aria-labelledby="mz-top-fresh-h">
-            <div class="mll-lp-container">
-              <div class="mz-top-fresh-head">
-                <h2 id="mz-top-fresh-h" class="mll-lp-section-head">新着の大会動画</h2>
-                <a href="#videos" data-page="videos" class="mz-top-more-link">すべて見る →</a>
-              </div>
-              <div id="mz-top-video-grid" class="mz-video-grid" hidden></div>
             </div>
           </section>
 
@@ -4463,7 +4478,7 @@
     <script defer src="marchinz-admin-trash.js?v=1.25.105"></script>
     <script defer src="marchinz-admin-banned.js?v=1.25.64"></script>
     <script defer src="site-nav.js?v=2.40.0"></script>
-    <script defer src="data.inline.js?v=data-ff1236e7422b"></script>
+    <script defer src="data.inline.js?v=data-2e87eab6e798"></script>
     <script defer src="digest.inline.js?v=1.27.0"></script>
     <script defer src="marchinz-data-refresh.js?v=2.48.0"></script>
     <script defer src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
@@ -4502,12 +4517,16 @@
     <script defer src="marchinz-moment-pulse.js?v=2.10.4"></script>
     <script defer src="user-profile-page.js?v=2.10.0"></script>
     <script defer src="marchinz-base.js?v=1.39.66"></script>
-    <script defer src="app.js?v=2.48.0"></script>
+    <script defer src="shows/extra.js?v=3032a2d22e"></script>
+    <script defer src="shows/core.js?v=2.50.0"></script>
+    <script defer src="shows/top.js?v=2.50.0"></script>
+    <script defer src="shows/team.js?v=2.50.0"></script>
+    <script defer src="app.js?v=2.50.0"></script>
     <script defer src="marchinz-top-highlights.js?v=2.21.5"></script>
     <script defer src="marchinz-confetti.js?v=1.28.0"></script>
-    <script defer src="marchinz-journey.js?v=1.30.1"></script>
-    <script defer src="marchinz-journey-export.js?v=1.35.6"></script>
-    <script defer src="marchinz-event-map.js?v=2.10.3"></script>
+    <script defer src="marchinz-journey.js?v=2.50.0"></script>
+    <script defer src="marchinz-journey-export.js?v=2.50.0"></script>
+    <script defer src="marchinz-event-map.js?v=2.50.0"></script>
     <script>
       (function () {
         if (!("serviceWorker" in navigator)) return;

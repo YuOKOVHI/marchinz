@@ -12886,6 +12886,51 @@ async function countSamples(ns, file, fromSec) {
   });
 
   group("㊼ Google検索・クロール基盤（v2.12.0）");
+  await test("★実画面操作: データベースの入口・トップのショウ動画・団体ページ(/?o=)・従来の一覧の住み分け", async () => {
+    const open = async (q) => {
+      const f = document.createElement("iframe");
+      f.style.cssText = "position:fixed;left:-9999px;top:0;width:390px;height:844px;border:0";
+      f.src = "../../index.html" + q;
+      document.body.appendChild(f);
+      for (let i = 0; i < 200 && !f.contentDocument?.querySelector("#mz-show-wall a[href*='youtube'],#mz-show-wall a[href*='o=']"); i++) await new Promise(r => setTimeout(r, 50));
+      await new Promise(r => setTimeout(r, 400));
+      return f;
+    };
+    const shown = (f, id) => f.contentDocument.getElementById(id).getClientRects().length > 0;
+    const data = await (await fetch("../../data.json", { cache: "no-store" })).json();
+    const row = data.rows.find(r => r["団体/チーム名"] === "Bluecoats" && r["団体ID"]);
+    if (!row) throw new Error("試験に使う団体がデータに無い");
+    const o = encodeURIComponent(row["団体ID"]);
+    const want = data.rows.filter(r => r["団体ID"] === row["団体ID"]).length;
+    let f = await open("?mzQaShows=1#top");
+    try {
+      const e = [...f.contentDocument.querySelectorAll(".site-db-entry")].filter(x => x.getClientRects().length);
+      if (e.length !== 1 || e[0].getAttribute("href") !== "/shows/") throw new Error(`データベースの入口が1つでない: ${e.length}`);
+      if (e[0].getBoundingClientRect().height < 44) throw new Error("データベースの入口が44px未満");
+      if (!shown(f, "mz-show-wall") || shown(f, "mz-team")) throw new Error("トップにショウ動画エリアだけが出ていない");
+    } finally { f.remove(); }
+    f = await open(`?o=${o}#videos`);
+    try {
+      const d = f.contentDocument;
+      if (!shown(f, "mz-team") || shown(f, "page-videos") || shown(f, "mz-show-wall")) throw new Error("/?o= で団体ページだけにならない");
+      const n = d.querySelectorAll("#mz-team .pc").length;
+      if (n !== want) throw new Error(`団体ページの本数がデータと違う: ${n} / ${want}`);
+      d.querySelector('#mz-team [data-act="list"]').click();
+      await new Promise(r => setTimeout(r, 300));
+      if (shown(f, "mz-team") || !shown(f, "page-videos") || !d.querySelector("#video-list .recommend-item")) throw new Error("「絞り込む」で従来の一覧(この団体の動画つき)にならない");
+    } finally { f.remove(); }
+    f = await open(`?o=${o}&y=2025&c=p#videos`);
+    try {
+      if (shown(f, "mz-team") || !shown(f, "page-videos")) throw new Error("条件つきの共有URLが従来の一覧で開かない");
+    } finally { f.remove(); }
+  });
+  await test("実配信ファイル: ショウデータベースに二次情報のURLと未確認の内輪の言葉が混ざらない", async () => {
+    const src = await Promise.all(["db.js", "extra.js"].map(async n => { const r = await fetch("../../shows/" + n, { cache: "no-store" }); if (!r.ok) throw new Error(n + " が無い"); return r.text(); }));
+    const bad = /marching-library|marching-navi|maido-march|wikipedia|判断待ち/i.exec(src.join(""));
+    if (bad) throw new Error("公開しない情報が入っている: " + bad[0]);
+    const site = await (await fetch("../../sitemap.xml", { cache: "no-store" })).text();
+    if (!site.includes("https://marchinz.netlify.app/shows/")) throw new Error("sitemap に /shows/ が無い");
+  });
   await test("実配信ファイル: robots・sitemap・正規URL・サイト名をGoogleへ明示する", async () => {
     const [homeRes, robotsRes, sitemapRes, manifestRes] = await Promise.all([
       fetch("../../index.html"),
