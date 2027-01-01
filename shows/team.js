@@ -111,7 +111,7 @@
       D = document.createElement("dialog"); D.className = "mz-shr"; D.setAttribute("aria-labelledby", "mz-shr-h"); document.body.appendChild(D);
       D.addEventListener("click", function (e) { if (e.target === D || e.target.closest(".x")) D.close(); });
     }
-    var u = url(t), tx = t.name + "のマーチング動画｜MarchinZ";
+    var u = t.url || url(t), tx = t.name + "のマーチング動画｜MarchinZ";
     D.innerHTML = '<button type="button" class="x" aria-label="閉じる">×</button><h2 id="mz-shr-h">' + esc(t.name) + "を共有</h2><p>" + esc(u) + '</p><div class="go"><button type="button" class="btn is-main" aria-live="polite">リンクをコピー</button><a class="btn" target="_blank" rel="noopener" href="https://social-plugins.line.me/lineit/share?url=' + encodeURIComponent(u) + '">LINE</a><a class="btn" target="_blank" rel="noopener" href="https://twitter.com/intent/tweet?text=' + encodeURIComponent(tx) + "&url=" + encodeURIComponent(u) + '">X</a></div>';
     var b = D.querySelector(".is-main");
     b.onclick = function () { copy(u).then(function () { b.textContent = "コピーしました"; }, function () { b.textContent = "上のリンクを長押しでコピー"; }); };
@@ -119,9 +119,11 @@
   }
   function share(t) {
     if (!navigator.share || !matchMedia("(pointer:coarse)").matches) return panel(t);
-    navigator.share({ title: t.name + "｜MarchinZ", text: t.name + "のマーチング動画｜MarchinZ", url: url(t) }).catch(function (x) { if (x.name !== "AbortError") panel(t); });
+    navigator.share({ title: t.name + "｜MarchinZ", text: t.name + "のマーチング動画｜MarchinZ", url: t.url || url(t) }).catch(function (x) { if (x.name !== "AbortError") panel(t); });
   }
 
+  /* トップのショウ動画からも使う。{id,name} か {name,url} を渡す */
+  S.share = share;
   box.addEventListener("click", function (e) {
     var b = e.target.closest("button,a"); if (!b) return;
     var t = S.build().teams[shown.split("/")[0]], act = b.dataset.act;

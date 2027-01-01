@@ -12969,6 +12969,28 @@ async function countSamples(ns, file, fromSec) {
       d.querySelector("#swMore").click();
       if (n !== 7 || d.querySelectorAll("#swW .sw-t").length <= n) throw new Error(`「もっと見る」で増えない: ${n}`);
     } finally { f.remove(); }
+    // 大会・団体を選ぶと名前の横に共有が出て、そのURLを開くと同じ大会が開く
+    f = await open("#top");
+    try {
+      const d = f.contentDocument, w = f.contentWindow;
+      d.querySelector('#swF [data-m="event"]').click();
+      const ev = d.querySelector("#swW [data-e]").dataset.e;
+      d.querySelector("#swW [data-e]").click();
+      let sent = null; const S = w.MZShow, old = S.share; S.share = t => { sent = t; };
+      const sh = d.querySelector("#swS [data-sh]");
+      if (!sh || !sh.getClientRects().length) throw new Error("大会を選んでも共有が出ない");
+      sh.click(); S.share = old;
+      if (!sent?.url || sent.name !== ev) throw new Error("共有する大会が違う: " + JSON.stringify(sent));
+      const g = await open(new URL(sent.url).search + "#top");
+      try { if (g.contentDocument.querySelector("#swS .sw-now")?.textContent !== ev) throw new Error("共有した大会のURLで、その大会が開かない"); } finally { g.remove(); }
+      // PC: 横の端が検索欄とそろい、途中で切れるカードが無く、大きい枠が4つ見える
+      f.style.width = "1280px"; d.querySelector('#swF [data-m="all"]').click();
+      await new Promise(r => setTimeout(r, 500));
+      const W = d.querySelector("#swW").getBoundingClientRect(), Q = d.querySelector(".sw-q").getBoundingClientRect();
+      const box = [...d.querySelectorAll("#swW .sw-t")].map(x => [x, x.getBoundingClientRect()]);
+      const cut = box.filter(([, r]) => r.left < W.right - 1 && r.right > W.right + 1).length, big = box.filter(([x, r]) => x.classList.contains("big") && r.right <= W.right + 1).length;
+      if (Math.abs(W.right - Q.right) > 1 || cut || big !== 4) throw new Error(`PCの並びがそろっていない: 右端${W.right}/${Q.right} 切れ${cut} 大${big}`);
+    } finally { f.remove(); }
     f = await open(`?o=${o}&y=2025&c=p#videos`);
     try {
       if (shown(f, "mz-team") || !shown(f, "page-videos")) throw new Error("条件つきの共有URLが従来の一覧で開かない");

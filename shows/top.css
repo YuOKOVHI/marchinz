@@ -85,3 +85,14 @@ select.sw-c option{color:#0f2138}
 .sw-t.big .mz-sv{padding:0 10px}.sw-t.big .mz-sv i{width:auto;height:30px;border-radius:99px 0 0 99px;padding:0 0 0 12px}.sw-t.big .mz-sv>span{display:flex!important;align-items:center;height:30px;padding:0 12px 0 6px;border-radius:0 99px 99px 0;background:rgba(11,26,46,.66)}.sw-t.big .mz-sv.on>span{background:#ffc247;color:#0f2138}
 @media(max-width:899px){.sw-t:not(.big) .mz-sv,.pc .mz-sv{align-items:flex-start;justify-content:flex-end;padding:6px 6px 0 0}.mz-sv i{width:24px;height:24px;font-size:11px}}
 @media(hover:hover){.mz-sv:hover i{background:#0b1a2e}.sw-t.big .mz-sv:hover>span{background:#0b1a2e}.mz-sv.on:hover i,.sw-t.big .mz-sv.on:hover>span{background:#ffc247}}
+
+/* PC: 横の端を見出し・検索と同じ幅にそろえ、列が途中で切れないようにする。大きい枠は1画面に4つ */
+@media(min-width:900px){.sw{--k:4;--c:4}.sw-wrap{max-width:1168px;width:calc(100% - 32px);margin-left:auto;margin-right:auto;container-type:inline-size}
+.sw-wall{--w:calc((100cqw - var(--g)*(var(--c) - 1))/var(--c));padding:0;scroll-snap-type:x proximity}.sw-t{scroll-snap-align:start}.sw-0{width:100cqw}
+.sw-t b{font-size:13px}.sw-t em{font-size:11px}.sw-t.big b{font-size:20px}.sw-t.big em{font-size:13px}.sw-ar.l{left:-24px}.sw-ar.r{right:-24px}}
+@media(min-width:900px) and (max-width:1239px){.sw-ar.l{left:4px}.sw-ar.r{right:4px}}
+@media(min-width:1200px){.sw{--c:6}}
+/* 団体・大会を選んだ時: 戻る・名前・共有を1行に */
+.sw-c.is-sh{background:#ffc247!important;color:#0f2138;box-shadow:none}.sw-c.is-sh i{opacity:1}
+@media(max-width:899px){#swS.in{flex-wrap:nowrap;align-items:center;gap:10px}#swS.in .is-b{width:44px;padding:0;justify-content:center;flex:none}#swS.in .is-b span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#swS.in .sw-now{flex:1;min-width:0;padding:0;white-space:normal;font-size:15px;line-height:1.35;overflow-wrap:anywhere}}
