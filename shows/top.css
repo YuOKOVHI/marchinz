@@ -106,3 +106,6 @@ select.sw-c option{color:#0f2138}
 @media(min-width:900px){.sw .sw-wall.ls{grid-template-columns:repeat(3,1fr)}.sw-mr:not([hidden]){display:flex;align-items:center;justify-content:center;width:min(320px,100%);min-height:48px;margin:20px auto 0;border:0;border-radius:99px;background:rgba(255,255,255,.12);color:#fff;font:700 14px/1 var(--mz-font);cursor:pointer}}
 /* データベースへの入口。スマホでは説明の下に1行で置く */
 .sw-ft{flex-wrap:wrap}.sw-ft #swD{font-weight:600;font-size:13px}@media(max-width:899px){.sw-ft{gap:0 12px}.sw-ft #swD{flex:0 0 100%;white-space:normal}}
+
+/* 「POVを含む」 */
+.mz-pv{display:inline-flex;align-items:center;gap:10px;min-height:44px;color:#fff;font:600 14px/1 var(--mz-font);cursor:pointer}.mz-pv input{width:20px;height:20px;margin:0;accent-color:#ffc247}.mz-pv small{margin-left:4px;font-size:12px;font-weight:400;color:#a9b9cf}

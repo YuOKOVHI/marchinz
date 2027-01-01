@@ -46,7 +46,7 @@
     var h = '<section class="banner"><img alt="" src="' + S.thumb(t.rows[0].vid, "hqdefault") + '"><div><button type="button" class="bk" data-act="back">‹ 戻る</button><p class="k">TEAM</p><h2 id="mz-team-h" tabindex="-1">' + esc(t.name) + "</h2><p>" + t.rows.length.toLocaleString() + "本 ・ " + yy[0] + (yy.length > 1 ? "–" + yy[yy.length - 1] : "") + " ・ " +
       Object.keys(t.cats).map(function (c) { return S.CATN[c]; }).join("・") + '</p><div class="act">' +
       '<a class="btn is-main" data-v' + (one.length > 1 ? " data-cont" : "") + ' href="' + esc(S.vurl(S.mid(one[0] || t.rows[0]), "o")) + '"><i class="fa-solid fa-play" aria-hidden="true"></i>' + (one.length > 1 ? "この団体を続けて観る" : "観る") + "</a>" +
-      '<button type="button" class="btn" data-act="share"><i class="fa-solid fa-arrow-up-from-bracket" aria-hidden="true"></i>共有</button></div>' + sns(t.id) + '</div></section><div class="in">';
+      '<button type="button" class="btn" data-act="share"><i class="fa-solid fa-arrow-up-from-bracket" aria-hidden="true"></i>共有</button></div>' + sns(t.id) + '</div></section><div class="in">' + (S.build().povs[t.id] ? S.pvBox(S.build().povs[t.id].length) : "");
     if (named.length > 1) h += '<nav class="shs" aria-label="歴代のショウ">' + named.map(function (y) { return '<button type="button" data-y="' + y + '"><em>' + y + "</em><b>" + q(T[y], t.id + "|" + y) + "</b></button>"; }).join("") + (named.length > 6 ? '<button type="button" class="shm" data-act="years">すべての年度(' + named.length + ")</button>" : "") + "</nav>";
     ys.forEach(function (y) {
       h += '<div class="sh" id="mz-team-' + y + '"><span class="y">' + y + "</span><h3>" + (T[y] ? q(T[y], t.id + "|" + y) : "ショウ動画") + "</h3><p>" + G[y].length + "本" + (SHOW.f[t.id + "|" + y] && SHOW.y[t.id + "|" + y] === T[y] ? " ・ 題名の出典: " + esc(SHOW.f[t.id + "|" + y]) : "") + '</p></div><div class="grid">' + G[y].map(function (r) { return card(r, T[y], t.id + "|" + y); }).join("") + "</div>";
@@ -71,6 +71,7 @@
     if (x[2] != null && r.t !== +x[2]) m = S.mid(r);
     if (r.ev && E[r.ev]) L.push({ k: "e", n: r.ev, t: "この大会", rows: E[r.ev].rows, u: E[r.ev].u });
     else if (e && e.ch.length > 1) L.push({ k: "e", n: e.title, t: "この配信", rows: e.ch, no: true });
+    if (r.c === "p" && MZ.povs[r.tid] && !S.pv) L.push({ k: "p", n: label(r) + "のPOV", t: "POV", rows: MZ.povs[r.tid], no: true });
     if (!whole && r.tid && MZ.teams[r.tid]) L.push({ k: "o", n: MZ.teams[r.tid].name, t: "この団体", rows: MZ.teams[r.tid].rows, id: r.tid });
     return { m: m, r: r, whole: whole ? e.title.split(/[｜|]|\/後援/)[0].trim() : "", lists: L };
   }
@@ -89,7 +90,7 @@
   }
   function line(r, k) {
     var on = !A.whole && r.vid === A.r.vid && r.t === A.r.t, w = themeQ(r);
-    return '<li class="al-r' + (on ? " on" : "") + '"><a data-v href="' + esc(S.vurl(S.mid(r), k)) + '"' + (on ? ' aria-current="true"' : "") + '><span class="im"><img loading="lazy" alt="" src="' + S.thumb(r.vid) + '">' + (on ? "<u>表示中</u>" : "") + '</span><span class="x">' + (w ? "<em>" + w + "</em>" : "") + "<b>" + esc(k === "o" ? (r.c !== "p" && r.ev) || place(r, r.c === "p" ? S.pov(r) : null) : label(r)) + "</b><i>" + esc(S.fmt(r.date)) + '</i></span></a><button type="button" class="al-s" data-sv-m="' + esc(S.mid(r)) + '" aria-label="' + esc(label(r)) + 'の動画を共有"><i class="fa-solid fa-arrow-up-from-bracket" aria-hidden="true"></i></button></li>';
+    return '<li class="al-r' + (on ? " on" : "") + '"><a data-v href="' + esc(S.vurl(S.mid(r), k)) + '"' + (on ? ' aria-current="true"' : "") + '><span class="im"><img loading="lazy" alt="" src="' + S.thumb(r.vid) + '">' + (on ? "<u>表示中</u>" : "") + '</span><span class="x">' + (w ? "<em>" + w + "</em>" : "") + "<b>" + esc(k !== "e" ? (r.c !== "p" && r.ev) || place(r, r.c === "p" ? S.pov(r) : null) : label(r)) + "</b><i>" + esc(S.fmt(r.date)) + '</i></span></a><button type="button" class="al-s" data-sv-m="' + esc(S.mid(r)) + '" aria-label="' + esc(label(r)) + 'の動画を共有"><i class="fa-solid fa-arrow-up-from-bracket" aria-hidden="true"></i></button></li>';
   }
   function list() {
     var c = cur(); if (!c) return "";
@@ -188,7 +189,7 @@
       return v;
     }
     if (!kept || videos.hidden || OTHER.some(function (k) { return p.has(k); }) || !S.ready()) return null;
-    if (!Object.prototype.hasOwnProperty.call(S.build().teams, kept)) return { none: true, o: kept };
+    if (!Object.prototype.hasOwnProperty.call(S.build().teams, kept)) return { none: true, o: kept, pov: S.build().povs[kept] };
     if (o !== kept) history.replaceState(history.state, "", "?o=" + encodeURIComponent(kept) + "#videos");
     return S.build().teams[kept];
   }
@@ -203,8 +204,8 @@
     if (t.o) {
       if (shown === "o0:" + t.o) return;
       if (!shown) baseTitle = document.title;
-      A = PL = null; teamTitle = "団体が見つかりません｜MarchinZ"; shown = "o0:" + t.o;
-      box.innerHTML = '<div class="in al"><button type="button" class="bk" data-act="prev">‹ 戻る</button><h2 id="mz-team-h" tabindex="-1">団体が見つかりませんでした</h2><p>アドレスが変わったか、まだ登録されていない可能性があります。</p></div>';
+      A = PL = null; teamTitle = t.pov ? tidy(t.pov[0].team + "｜MarchinZ") : "団体が見つかりません｜MarchinZ"; shown = "o0:" + t.o;
+      box.innerHTML = '<div class="in al"><button type="button" class="bk" data-act="prev">‹ 戻る</button><h2 id="mz-team-h" tabindex="-1">' + (t.pov ? esc(t.pov[0].team) + "</h2><p>POV(奏者視点)の動画だけがあります。</p>" + S.pvBox(t.pov.length) + "</div>" : "団体が見つかりませんでした</h2><p>アドレスが変わったか、まだ登録されていない可能性があります。</p></div>");
       box.hidden = false; document.documentElement.classList.add("mz-team-on"); document.title = teamTitle; window.scrollTo(0, 0);
       return;
     }
@@ -231,6 +232,12 @@
   function seat() { var h = nav && box.querySelector("#mz-team-h"); if (h) h.focus({ preventScroll: true }); }
   document.addEventListener("mz:videos-render", sync);
   document.addEventListener("mz:data-refreshed", sync);
+  /* 「POVを含む」を押した: 同じ位置のまま並べ直す */
+  document.addEventListener("mz:pov", function () {
+    if (!shown || shown.indexOf("m:") === 0) return;
+    var y = window.scrollY; sync(); window.scrollTo(0, y);
+    var b = box.querySelector(".mz-pv input"); if (b) b.focus({ preventScroll: true });
+  });
   window.addEventListener("hashchange", sync);
   new MutationObserver(sync).observe(videos, { attributes: true, attributeFilter: ["hidden"] });
 

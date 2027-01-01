@@ -101,3 +101,4 @@ html[data-mz-videos=off] .mz-dash-stats{grid-template-columns:1fr 1fr}
 #mz-team .sns{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-height:44px;margin-top:12px;font-size:12px;color:var(--ink2)}#mz-team .sns em{font-style:normal}#mz-team .sns span{margin-right:4px}
 #mz-team .sns a{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;color:#fff;font-size:21px;text-decoration:none}#mz-team .s-instagram{background:radial-gradient(circle at 30% 107%,#fdf497 0 5%,#fd5949 45%,#d6249f 60%,#285aeb 90%)}#mz-team .s-youtube{background:#f00}#mz-team .s-x-twitter,#mz-team .s-tiktok{background:#000}#mz-team .s-facebook-f{background:#0866ff}#mz-team .s-tiktok i{filter:drop-shadow(-1px -1px 0 #25f4ee) drop-shadow(1px 1px 0 #fe2c55)}
 @media(max-width:959px){#mz-team .al-c{padding:0 11px;white-space:nowrap}#mz-team .al-c span{display:none}#mz-team .sns span{flex:0 0 100%}}
+#mz-team .mz-pv{margin-top:12px}

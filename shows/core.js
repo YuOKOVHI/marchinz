@@ -35,7 +35,7 @@
       var team = String(r[2] || "").trim(), d = /^\d{4}(-\d{2}-\d{2})?$/.test(r[4]) ? r[4] : "", t = String(r[5] || "");
       rows.push({ i: rows.length, k: r[0], c: r[1], team: team, tid: String(r[3] || ""), date: d, y: r[10] || d.slice(0, 4), title: t, vid: r[6], t: r[7], src: r[8] || "", disp: r[9] || team, n: norm(team + " " + t), raw: raw });
     }
-    var teams = (MZ.teams = {}), events = (MZ.events = {});
+    var teams = (MZ.teams = {}), povs = (MZ.povs = Object.create(null)), events = (MZ.events = {});
     /* 同じ名前なのに団体IDが分かれている団体は、いちばん動画の多いIDにまとめる。ほかのIDのURLでも同じ団体ページを開く */
     var count = {}, top = {}, ids = {};
     function key(r) { return r.team.normalize("NFKC"); }
@@ -48,6 +48,8 @@
     rows.forEach(function (r) {
       if (r.team && r.tid) {
         r.tid = main(r);
+        /* 団体のページと大会には POV を入れない。「POVを含む」を押した時だけ入れる */
+        if (r.c === "p") { (povs[r.tid] = povs[r.tid] || []).push(r); if (!S.pv) return; }
         var t = teams[r.tid] || (teams[r.tid] = { id: r.tid, name: r.team, n: norm(r.team), rows: [], cats: {}, years: {} });
         t.rows.push(r); t.cats[r.c] = (t.cats[r.c] || 0) + 1; t.years[r.y] = (t.years[r.y] || 0) + 1;
       }
@@ -56,6 +58,7 @@
         e.ch.push(r); e.titles[r.title] = (e.titles[r.title] || 0) + 1;
       }
     });
+    Object.keys(povs).forEach(function (k) { povs[k].sort(newest); });
     /* 存在しない・非公開になった動画を除いた結果、動画が無くなった団体は出ない */
     MZ.teamList = Object.keys(teams).map(function (k) { teams[k].rows.sort(newest); return teams[k]; })
       .sort(function (a, b) { return b.rows.length - a.rows.length || (a.name < b.name ? -1 : 1); });
@@ -68,6 +71,14 @@
     cache = MZ; from = D;
     return MZ;
   };
+  /* 「POVを含む」。開いた時は、いつも含まない */
+  S.pv = false;
+  S.pvBox = function (n) { return '<label class="mz-pv"><input type="checkbox" data-pv' + (S.pv ? " checked" : "") + "><span>POVを含む" + (n ? " <small>" + n.toLocaleString() + "本</small>" : "") + "</span></label>"; };
+  document.addEventListener("change", function (e) {
+    if (!e.target.matches || !e.target.matches(".mz-pv input")) return;
+    S.pv = e.target.checked; cache = null;
+    document.dispatchEvent(new CustomEvent("mz:pov"));
+  });
   /* POV の題名「【POV/2026】Bluecoats「Gravity & Grace」【Lead Trumpet／Victory Run】」を分ける */
   S.pov = function (r) {
     var m = /【POV\/(\d{4})】/.exec(r.title), s = /「([^」]+)」/.exec(r.title), p = /【([^【】]+)】\s*$/.exec(r.title);

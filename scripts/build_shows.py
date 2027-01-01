@@ -47,12 +47,26 @@ d=json.load(open(M+'marchinz_db.json'));nf=lambda s:unicodedata.normalize('NFKC'
 K=lambda s:re.sub(r'(drum&buglecorps|drum&bugle)$','',re.sub(r'[\s　・･\-‐－"“”\'’]','',nf(s).lower()))
 rows=json.load(open(R+'data.json',encoding='utf-8'))['rows']
 ER=json.load(open(R+'shows/extra-rows.json',encoding='utf-8'));PICK=C.defaultdict(C.Counter)
-for n,i in [(r['団体/チーム名'],r['団体ID']) for r in rows]+[(r[2],r[3]) for r in ER]:
+# 大会と団体のページには、POV(奏者視点)の動画を入れない。「POVを含む」を押した時だけ出す(本人の指示 2027-01-01)。なので別の欄(pl・mp・hp)に分けておく
+VID=re.compile(r'(?:[?&]v=|youtu\.be/|/live/|/embed/|/shorts/)([\w-]{11})')
+POV={m[1]:(re.findall(r'【([^【】]+)】\s*$',nf(r['大会名'] or r['元動画タイトル'])) or [''])[0] for r in rows if r['分類']=='POV' for m in [VID.search(r['URL'])] if m}
+PT=C.defaultdict(C.Counter)  # POVしか無い団体のID
+for r in rows:
+    if r['分類']=='POV' and r['団体/チーム名'] and r['団体ID']:PT[K(r['団体/チーム名'])][r['団体ID']]+=1
+PT={n:c.most_common(1)[0][0] for n,c in PT.items()}
+for n,i in [(r['団体/チーム名'],r['団体ID']) for r in rows if r['分類']!='POV']+[(r[2],r[3]) for r in ER]:
     if n and i:PICK[K(n)][i]+=1
 tid={n:c.most_common(1)[0][0] for n,c in PICK.items()}
 # DBとサイトで書き方が違う団体
 for a,b in {'IPU・環太平洋大学マーチングバンド部':'IPU Marching Band','KANUMA SATSUKI DREAMERS Marchingband':'KANUMA SATSUKI DREAMERS','天理教愛町分教会吹奏楽団':'天理教愛町分教会吹奏楽団','加藤学園高等学校吹奏楽部 Blue Wings':'加藤学園高等学校吹奏楽部 BlueWings'}.items():
     if K(b) in tid:tid.setdefault(K(a),tid[K(b)])
+# 国内とDCIに同じ名前の別の団体がある(GENESIS など)。DCIの側は、サイトの国内の団体に結び付けない(POVの側の団体だけ)
+MIX=set.intersection(*[{K(s['団体名']) for s in d['shows'] if (s['大会']=='DCI')==x} for x in (True,False)])
+def team(s):
+    k=K(s['団体名'])
+    if k in MIX:return (PT if s['大会']=='DCI' else tid).get(k,'')
+    return tid.get(k) or PT.get(k,'')
+print('国内とDCIで同じ名前',sorted(MIX))
 CN={'M協会':'日本マーチングバンド協会'}
 # 協会公式の部門ダイジェストと販売用の総集編は、その団体が映るとは限らないので使わない
 DG=set(json.load(open(R+'shows/exclude-videos.json',encoding='utf-8'))['ids'])
@@ -61,15 +75,17 @@ DG|={v['動画'][3:14] for v in d['videos'] if re.fullmatch(r'[^|]*映ってい�
 SRC=C.defaultdict(set)
 ev={e['event_id']:e for e in d['events']}
 span=C.defaultdict(set);S0={s['show_id']:s for s in d['shows']}
-VD=C.defaultdict(dict);IM=C.defaultdict(list)
+VD=C.defaultdict(dict);PV=C.defaultdict(set);PL=C.defaultdict(dict);IM=C.defaultdict(list)
 for v in d['videos']:
     m=re.fullmatch(r'yt:([\w-]{11})(?:@(\d+))?',v['動画'])
     if not m or m[1] in DG or v['show_id'] not in S0:continue
+    if m[1] in POV:
+        PV[v['動画'][3:]].add(v['show_id']);PL[v['show_id']][m[1]]=1;continue
     t=int(m[2] or 0);VD[v['show_id']][(m[1],t)]=v
     if not t:span[m[1]].add(S0[v['show_id']]['event_id'])
 for i in d['images']:
     m=re.search(r'ytimg\.com/vi/([\w-]{11})/',i['サムネイルURL'])
-    if m and m[1] not in DG:IM[i['show_id']].append((3 if '別の出演' in i['種別'] or '未確認' in i['投稿者'] else 1,m[1]))
+    if m and m[1] not in DG|set(POV):IM[i['show_id']].append((3 if '別の出演' in i['種別'] or '未確認' in i['投稿者'] else 1,m[1]))
 def sure(st):return not re.search('単独|食い違い|併記',st)
 def prize(a):
     a=nf(a);g=re.search(r'(?<!\w)(金|銀|銅)(?:賞|(?=\s|/|$))',a);z=[]
@@ -98,7 +114,7 @@ for s in d['shows']:
     assert s['show_id'].startswith(s['event_id']+'-') and '||' not in ''.join(songs)+tt,sid
     out.append({'id':sid[len(s['event_id'])+1:],'t':nf(s['団体名']).strip(),'a':s['別表記'],'e':s['event_id'],'d':s['開催日'],'r':s['ラウンド'],'v':'' if s['部門'] in('未確認','(資料に部門名なし)') else s['部門'],'p':s['順位'],'s':s['スコア'],'g':g,'z':z,'w':tt,'m':songs,'b':s['編曲者'],
       'q':{k:1 for k,f in [('p','順位'),('s','スコア'),('w','タイトル'),('m','使用曲'),('b','編曲者'),('g','賞')] if s[f] and not sure(s[f+'_状態'])},
-      'f':{k:s[f+'_出典名'] for k,f in [('w','タイトル'),('m','使用曲'),('s','スコア')] if s[f] and s[f+'_出典名']},'h':c[0][1] if c else '','hq':c[0][0] if c else 9,**({'x':alt} if alt else {}),'l':L,'o':tid.get(K(s['団体名']),''),'u':[x[1] for x in us][:5]})
+      'f':{k:s[f+'_出典名'] for k,f in [('w','タイトル'),('m','使用曲'),('s','スコア')] if s[f] and s[f+'_出典名']},'h':c[0][1] if c else '','hq':c[0][0] if c else 9,**({'x':alt} if alt else {}),**({'pl':[[v,POV[v]] for v in sorted(PL[sid],key=lambda v:(POV[v],v))]} if PL[sid] else {}),'l':L,'o':team(s),'u':[x[1] for x in us][:5]})
 EV={e['event_id']:{'n':e['大会名'],'c':CN.get(e['大会'],e['大会']),'y':e['シーズン年'],'d':e['開始日'],'d2':e['終了日'],'x':'' if e['状態']=='開催' else {'未開催(予定)':'開催予定'}.get(e['状態'],e['状態']),'v':e['会場'].split(' 全部門')[0].split(' Div.')[0]} for e in d['events']}
 # 大会元(主催者)のページ。出典のうち、主催者のサイトの物だけ
 HOST={'M協会':'japan-mba.org','マーチング祭':'marching-matsuri.com','スリークロス':'marching-matsuri.com','DCJ':'dcjpn.org','DCI':'dci.org'}
@@ -111,7 +127,7 @@ SNH={'Instagram':'instagram.com','YouTube':'youtube.com','Facebook':'facebook.co
 SNA={'創価大学マーチングバンド部 Pride of SOKA':'創価大学 Pride of SOKA','鎌倉国際文理中学校・高等学校マーチングバンド（旧：鎌倉女子大学中等部・高等部）':'鎌倉女子大学中等部・高等部マーチングバンド'}
 for x in d['sns']:
     if x['判定']!='公式' or x['媒体'] not in SNH:continue
-    i=tid.get(K(SNA.get(x['団体名'],x['団体名'])))
+    n=K(SNA.get(x['団体名'],x['団体名']));i=tid.get(n) or PT.get(n)
     if not i:lost.add(x['団体名']);continue
     u=re.sub(r'^http:','https:',x['URL'].strip()).replace('//twitter.com/','//x.com/')
     if 'profile.php?id=' not in u:u=u.split('?')[0]  # 共有用の印を落とす
@@ -129,6 +145,9 @@ PK={}
 for i in sorted(EV,key=lambda i:EV[i]['d'] or EV[i]['y'],reverse=True):
     e=EV[i];l=sorted(BE[i],key=od);e['k']=len(l);e['m']=sum(bool(s['l']) for s in l)
     h=[s for s in l if s['h'] and s['hq']<3] or [s for s in l if s['h'] and s['hq']!=3];e['h']=h[0]['h'] if h else ''
+    if any('pl' in s for s in l):  # 「POVを含む」の時の本数と絵
+        e['mp']=sum(bool(s['l'] or 'pl' in s) for s in l)
+        if not e['h']:e['hp']=next(s['pl'][0][0] for s in l if 'pl' in s)
     # 出場した全団体の結果が公式に残っていない大会。「分かっている団体だけ」と書く
     if l and (e['c']=='日本マーチングバンド協会' and e['y']<='1998' or 'DCJ CHAMPIONSHIP FINAL' in e['n'] and e['y'] in('1997','2003','2005','2007')):e['z']=1
     p,seen=PK.setdefault(e['c'],([],set()))
@@ -137,7 +156,7 @@ for i in sorted(EV,key=lambda i:EV[i]['d'] or EV[i]['y'],reverse=True):
             seen|={s['t'],s['h']};p.append([i+'-'+s['id'],s['t'],s['w'],s['h'],1 if s['q'].get('w') else 0,s['f'].get('w','')])
 HI=C.defaultdict(dict)
 for s in out:
-    if s['w']:HI[s['t']+('|x' if EV[s['e']]['c']=='スリークロス' else '')].setdefault(EV[s['e']]['y'],[s['e']+'-'+s['id'],s['w']])
+    if s['w']:HI[s['t']+{'スリークロス':'|x','DCI':'|d'}.get(EV[s['e']]['c'],'')].setdefault(EV[s['e']]['y'],[s['e']+'-'+s['id'],s['w']])
 HI={k:[[y]+v[y] for y in sorted(v,reverse=True)] for k,v in HI.items() if len(v)>1}
 YF=C.defaultdict(list)
 for s in out:YF[EV[s['e']]['y']].append(s)
@@ -146,14 +165,14 @@ def save(name,val):
 os.makedirs(R+'shows/y',exist_ok=True)
 for f in os.listdir(R+'shows/y'):
     if f[:-5] not in YF:os.remove(R+'shows/y/'+f)
-DBj={'n':len(out),'tn':len({s['t'] for s in out}),'vn':sum(bool(s['l']) for s in out),'vt':len({s['t'] for s in out if s['l']}),'e':EV,'h':hh,'p':{k:v[0] for k,v in PK.items()},'yv':{y:save('y/'+y+'.json',YF[y]) for y in sorted(YF,reverse=True)},'hv':save('hist.json',HI)}
+DBj={'n':len(out),'tn':len({s['t'] for s in out}),'vn':sum(bool(s['l']) for s in out),'vt':len({s['t'] for s in out if s['l']}),'vnp':sum(bool(s['l'] or 'pl' in s) for s in out),'vtp':len({s['t'] for s in out if s['l'] or 'pl' in s}),'e':EV,'h':hh,'p':{k:v[0] for k,v in PK.items()},'yv':{y:save('y/'+y+'.json',YF[y]) for y in sorted(YF,reverse=True)},'hv':save('hist.json',HI)}
 
 # ---------- トップと団体ページ用 ----------
 def clean(t):
     t=t.strip();m=re.fullmatch(r'[「『"“”](.+?)[」』"“”]',t);return m[1].strip() if m else t
 ok=lambda r:bool(re.search('一致|解決',r['タイトル_状態']));good=set();yr=C.defaultdict(C.Counter);vt={}
 for r in d['shows']:
-    k=tid.get(K(r['団体名']))
+    k=team(r)
     if not r['タイトル'] or r['タイトル_状態']=='食い違い' or not k or r['大会']=='スリークロス':continue
     key=k+'|'+r['シーズン年'];x=clean(r['タイトル']);yr[key][x]+=2 if ok(r) else 1
     if ok(r):good.add((key,x))
@@ -178,6 +197,7 @@ vs=C.defaultdict(set)
 for s in out:
     for x in s['l']:
         if x[2]!=3:vs[x[0]+('@%d'%x[1] if x[1] else '')].add(s['e']+'-'+s['id'])
+for v,x in PV.items():vs[v]|=x  # POVの動画のページからも、その年の演技の得点・使用曲へ行ける
 X={'sns':SNS,'rows':ER,'gone':json.load(open(R+'shows/exclude-videos.json',encoding='utf-8'))['gone'],
    'ev':{'s':{k:min(x) for k,x in sorted(vs.items()) if len(x)==1},'e':[[e['大会名'],e['シーズン年'],e['開始日'],OU[e['event_id']]] for e in d['events']],'v':{k:min(x) for k,x in sorted(ve.items()) if len(x)==1}},
    'show':{'y':Y,'f':{k:' / '.join(sorted(SRC[k,x])) for k,x in Y.items() if '' not in SRC[k,x]},'v':dict(sorted(vt.items())),'q':{k:1 for k,x in list(Y.items())+sorted(vt.items()) if (k,x) not in good}}}
