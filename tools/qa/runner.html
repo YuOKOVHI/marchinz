@@ -12465,7 +12465,7 @@ async function countSamples(ns, file, fromSec) {
       if (!logo || logo.width > 128) throw new Error(`ロゴが大きい: ${Math.round(logo?.width || 0)}px`);
       const expected = [
         ["record", "大会・演奏会", "#community/events"],
-        ["watch", "ショウ動画", "#videos"],
+        ["watch", "ショウ動画", "#top"],
         ["talk", "タイムライン", "#community/moments"],
       ];
       // ログイン用・ゲスト用の2組をDOMに保持し、表示中の導線だけを検査する。
@@ -12515,10 +12515,17 @@ async function countSamples(ns, file, fromSec) {
       if (topEntry) topEntry.hidden = entryWasHidden;
 
       d.querySelector('.mz-action-rail-link[data-mz-top-action="watch"]')?.click();
+      for (let i = 0; i < 60 && !(Math.abs(d.querySelector("#mz-show-wall").getBoundingClientRect().top) < 200); i++) await new Promise(r => setTimeout(r, 50));
+      const wallTop = d.querySelector("#mz-show-wall").getBoundingClientRect().top;
+      if (!d.querySelector("#page-videos")?.hidden || w.location.hash !== "#top" || Math.abs(wallTop) >= 200) throw new Error(`「ショウ動画」でトップのショウ動画へ行かない: ${w.location.hash} ${Math.round(wallTop)}px`);
+      // 大会動画ページは休止中。共有済みの条件つきURLで開く従来の一覧は、引き続き試験する
+      w.history.pushState(null, "", "?c=p#videos");
+      w.dispatchEvent(new w.PopStateEvent("popstate"));
+      w.dispatchEvent(new w.HashChangeEvent("hashchange"));
       for (let i = 0; i < 160 && d.querySelector("#page-videos")?.hidden; i++) {
         await new Promise(r => setTimeout(r, 50));
       }
-      if (d.querySelector("#page-videos")?.hidden) throw new Error("大会動画ページへの実遷移が完了しない");
+      if (d.querySelector("#page-videos")?.hidden) throw new Error("従来の一覧が開かない");
       const omni = d.querySelector("#q-free");
       if (!(omni instanceof w.HTMLInputElement) || omni.placeholder !== "団体・大会名で検索") {
         throw new Error("大会動画の検索入口が1つのオムニ検索になっていない");
@@ -12915,9 +12922,25 @@ async function countSamples(ns, file, fromSec) {
       if (!shown(f, "mz-team") || shown(f, "page-videos") || shown(f, "mz-show-wall")) throw new Error("/?o= で団体ページだけにならない");
       const n = d.querySelectorAll("#mz-team .pc").length;
       if (n !== want) throw new Error(`団体ページの本数がデータと違う: ${n} / ${want}`);
-      d.querySelector('#mz-team [data-act="list"]').click();
-      await new Promise(r => setTimeout(r, 300));
-      if (shown(f, "mz-team") || !shown(f, "page-videos") || !d.querySelector("#video-list .recommend-item")) throw new Error("「絞り込む」で従来の一覧(この団体の動画つき)にならない");
+      d.querySelector('#mz-team [data-act="back"]').click();
+      await new Promise(r => setTimeout(r, 400));
+      if (shown(f, "mz-team") || shown(f, "page-videos") || !shown(f, "mz-show-wall")) throw new Error("「ショウ動画へ」でトップに戻らない");
+    } finally { f.remove(); }
+    f = await open("#videos");
+    try {
+      const d = f.contentDocument, w = f.contentWindow;
+      if (shown(f, "page-videos") || !shown(f, "mz-show-wall")) throw new Error("休止中の #videos がトップのショウ動画へ行かない");
+      const left = [...d.querySelectorAll('a[href="#videos"]')].filter(a => a.getClientRects().length);
+      if (left.length) throw new Error(`休止中の大会動画への入口が残っている: ${left.length}`);
+      w.location.hash = "#videos";
+      await new Promise(r => setTimeout(r, 600));
+      if (shown(f, "page-videos") || !shown(f, "mz-show-wall")) throw new Error("途中で #videos を開くと休止中のページが出る");
+      // スマホでは横に送らず、縦に並べる
+      const side = ["#swF", "#swS", "#swW"].filter(q => { const e = d.querySelector(q); return e.scrollWidth > e.clientWidth + 1 && w.getComputedStyle(e).overflowX !== "hidden" && w.getComputedStyle(e).overflowX !== "visible"; });
+      if (side.length || d.documentElement.scrollWidth > 390) throw new Error(`スマホで横に広がる: ${side.join()} ${d.documentElement.scrollWidth}px`);
+      const n = d.querySelectorAll("#swW .sw-t").length;
+      d.querySelector("#swMore").click();
+      if (n !== 7 || d.querySelectorAll("#swW .sw-t").length <= n) throw new Error(`「もっと見る」で増えない: ${n}`);
     } finally { f.remove(); }
     f = await open(`?o=${o}&y=2025&c=p#videos`);
     try {

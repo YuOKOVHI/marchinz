@@ -3,7 +3,7 @@
   "use strict";
   var S = window.MZShow, X = window.__MZ_SHOWS_EXTRA, box = document.getElementById("mz-team"), videos = document.getElementById("page-videos");
   if (!S || !X || !box || !videos) return;
-  var esc = S.esc, SHOW = X.show, EV = X.ev, asList = false, shown = "", baseTitle = "", teamTitle = "";
+  var esc = S.esc, SHOW = X.show, EV = X.ev, shown = "", baseTitle = "", teamTitle = "";
   var OTHER = ["t", "team", "e", "event", "f", "free", "part", "y", "year", "src", "ex", "p", "page", "s", "sort", "d", "dir"];
 
   function q(s, k) { return SHOW.q[k] ? '<span class="qq">' + esc(s) + "</span>" : esc(s); }
@@ -38,13 +38,13 @@
     });
     var named = ys.filter(function (y) { return T[y]; }), yy = Object.keys(t.years).sort(), one = t.rows.filter(function (r) { return r.k === "v"; }), ids = {};
     one.forEach(function (r) { ids[r.vid] = 1; }); ids = Object.keys(ids).slice(0, 50);
-    var h = '<section class="banner"><img alt="" src="' + S.thumb(t.rows[0].vid, "hqdefault") + '"><div><button type="button" class="bk" data-act="back">‹ 大会動画へ</button><p class="k">TEAM</p><h2 id="mz-team-h" tabindex="-1">' + esc(t.name) + "</h2><p>" + t.rows.length.toLocaleString() + "本 ・ " + yy[0] + (yy.length > 1 ? "–" + yy[yy.length - 1] : "") + " ・ " +
+    var h = '<section class="banner"><img alt="" src="' + S.thumb(t.rows[0].vid, "hqdefault") + '"><div><button type="button" class="bk" data-act="back">‹ ショウ動画へ</button><p class="k">TEAM</p><h2 id="mz-team-h" tabindex="-1">' + esc(t.name) + "</h2><p>" + t.rows.length.toLocaleString() + "本 ・ " + yy[0] + (yy.length > 1 ? "–" + yy[yy.length - 1] : "") + " ・ " +
       Object.keys(t.cats).map(function (c) { return S.CATN[c]; }).join("・") + '</p><div class="act">' +
       (ids.length > 1
         ? '<a class="btn is-main" target="_blank" rel="noopener" href="https://www.youtube.com/watch_videos?video_ids=' + ids.join(",") + '"><i class="fa-solid fa-play" aria-hidden="true"></i>この団体を続けて観る</a>'
         : '<a class="btn is-main" data-yt target="_blank" rel="noopener" data-title="' + esc(t.name) + '" href="' + esc(S.yt(t.rows[0])) + '"><i class="fa-solid fa-play" aria-hidden="true"></i>観る</a>') +
-      (tabs(t.id).length ? '<button type="button" class="btn" data-act="list"><i class="fa-solid fa-sliders" aria-hidden="true"></i>絞り込む</button>' : "") + '<button type="button" class="btn" data-act="share"><i class="fa-solid fa-arrow-up-from-bracket" aria-hidden="true"></i>共有</button></div></div></section><div class="in">';
-    if (named.length > 1) h += '<nav class="shs" aria-label="歴代のショウ">' + named.map(function (y) { return '<button type="button" data-y="' + y + '"><em>' + y + "</em><b>" + q(T[y], t.id + "|" + y) + "</b></button>"; }).join("") + "</nav>";
+      '<button type="button" class="btn" data-act="share"><i class="fa-solid fa-arrow-up-from-bracket" aria-hidden="true"></i>共有</button></div></div></section><div class="in">';
+    if (named.length > 1) h += '<nav class="shs" aria-label="歴代のショウ">' + named.map(function (y) { return '<button type="button" data-y="' + y + '"><em>' + y + "</em><b>" + q(T[y], t.id + "|" + y) + "</b></button>"; }).join("") + (named.length > 6 ? '<button type="button" class="shm" data-act="years">すべての年度(' + named.length + ")</button>" : "") + "</nav>";
     ys.forEach(function (y) {
       h += '<div class="sh" id="mz-team-' + y + '"><span class="y">' + y + "</span><h3>" + (T[y] ? q(T[y], t.id + "|" + y) : "ショウ動画") + "</h3><p>" + G[y].length + "本" + (SHOW.f[t.id + "|" + y] && SHOW.y[t.id + "|" + y] === T[y] ? " ・ 題名の出典: " + esc(SHOW.f[t.id + "|" + y]) : "") + '</p></div><div class="grid">' + G[y].map(function (r) { return card(r, T[y], t.id + "|" + y); }).join("") + "</div>";
     });
@@ -56,17 +56,14 @@
      app.js は URL の o を団体名に直して扱うので、一覧にまだ無い団体の o は消え、同じ名前の団体の o は入れ替わる。
      だから開いた時の o(kept)を控えておき、団体ページの間はそれを正とする */
   var kept = "";
-  function keep() { kept = !asList && /^#videos/.test(location.hash) ? new URLSearchParams(location.search).get("o") || "" : ""; }
-  function tabs(id) {
-    var n = {};
-    window.__MARCHINZ_DATA.rows.forEach(function (r) { if (r["団体ID"] === id) n[r["分類"]] = (n[r["分類"]] || 0) + 1; });
-    return Object.keys(n).sort(function (a, b) { return n[b] - n[a]; });
-  }
+  function keep() { kept = /^#videos/.test(location.hash) ? new URLSearchParams(location.search).get("o") || "" : ""; }
   window.addEventListener("popstate", keep); /* app.js より先に読み込むので、先に受け取れる */
   window.addEventListener("hashchange", function () { if (!/^#videos/.test(location.hash)) kept = ""; });
-  /* ナビの「大会動画」を押した時は、普通の大会動画ページへ */
-  document.addEventListener("click", function (e) { if (e.target.closest && e.target.closest('a[href="#videos"]')) { kept = ""; if (shown) leave(); } }, true);
-  function leave() { kept = ""; var r = document.getElementById("btn-reset-search"); if (r) r.click(); window.scrollTo(0, 0); }
+  /* トップのショウ動画へ */
+  function leave(quiet) { kept = ""; history[quiet === true ? "replaceState" : "pushState"](null, "", "/#top"); window.dispatchEvent(new PopStateEvent("popstate")); window.dispatchEvent(new HashChangeEvent("hashchange")); window.scrollTo(0, 0); }
+  /* 大会動画ページは休止中。条件の付いていない #videos は、どこから来てもトップのショウ動画へ */
+  function guard() { if (document.documentElement.dataset.mzVideos === "off" && location.hash === "#videos" && !location.search) leave(true); }
+  window.addEventListener("hashchange", guard);
   function wanted() {
     var p = new URLSearchParams(location.search), o = p.get("o") || "";
     if (!kept || videos.hidden || OTHER.some(function (k) { return p.has(k); }) || !S.ready() || !S.build().teams[kept]) return null;
@@ -132,14 +129,7 @@
       var h = document.getElementById("mz-team-" + b.dataset.y);
       window.scrollTo({ top: h.getBoundingClientRect().top + window.scrollY - 76, behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" });
     } else if (act === "share" && t) share(t);
-    else if (act === "list" && t) {
-      /* 一覧は分類ごと。今の分類にこの団体の動画が無い時は、いちばん多い分類で開く */
-      var c = tabs(t.id), on = videos.querySelector('[data-category][aria-selected="true"]');
-      c = { "スリークロスチーム": "c=x&", "海外": "c=o&", "POV": "c=p&" }[on && c.indexOf(on.dataset.category) >= 0 ? on.dataset.category : c[0]] || "";
-      history.pushState(null, "", "?" + c + "o=" + encodeURIComponent(t.id) + "#videos");
-      asList = true; window.dispatchEvent(new PopStateEvent("popstate")); asList = false;
-      sync(); window.scrollTo(0, 0);
-    }
+    else if (act === "years") b.parentNode.classList.add("all");
     else if (act === "back") leave();
     else if (b.matches(".pc,[data-yt]")) S.play(e, b, b.dataset.title);
   });

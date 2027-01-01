@@ -47,3 +47,10 @@ select.sw-c option{color:#0f2138}
 .sw-t b{font-size:15px}.sw-t.big b{font-size:26px}.sw-t.big em{font-size:14px}.sw-t em{font-size:12px}
 .sw-ar{display:grid;place-items:center;position:absolute;z-index:3;top:50%;width:48px;height:48px;margin-top:-24px;border-radius:50%;border:0;background:#fff;color:#0f2138;font-size:16px;cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.35)}.sw-ar[hidden]{display:none}.sw-ar.l{left:20px}.sw-ar.r{right:20px}}
 .sw[hidden]{display:none}
+.sw-mr{display:none}
+/* スマホとタブレットは横に送らず、縦に並べる */
+@media(max-width:899px){.sw-f.sg{display:none}.sw-f{flex-wrap:wrap;overflow:visible}.sw-c{max-width:100%;overflow:hidden}
+.sw-wall{grid-auto-flow:row dense;grid-template-columns:1fr 1fr;grid-template-rows:none;grid-auto-rows:auto;grid-auto-columns:auto;height:auto;overflow:visible;padding:0 16px;gap:8px}
+.sw-t{aspect-ratio:16/10}.sw-t.big{grid-row:auto;aspect-ratio:16/9}.sw-0{grid-column:1/-1;grid-row:auto;width:auto;padding:48px 0}
+.sw-mr:not([hidden]){display:flex;align-items:center;justify-content:center;width:calc(100% - 32px);min-height:48px;margin:12px 16px 0;border:0;border-radius:99px;background:rgba(255,255,255,.12);color:#fff;font:700 14px/1 var(--mz-font);cursor:pointer}}
+@media(min-width:600px) and (max-width:899px){.sw-wall{grid-template-columns:repeat(3,1fr)}}

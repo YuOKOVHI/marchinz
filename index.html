@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ja" data-mz-version="2.50.0" data-mz-channel="beta">
+<html lang="ja" data-mz-videos="off" data-mz-version="2.50.1" data-mz-channel="beta">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -104,8 +104,8 @@
     <link rel="stylesheet" href="vendor/fontawesome/css/all.min.css?v=1.25.64" />
     <link rel="stylesheet" href="styles.css?v=2.37.0" />
     <link rel="stylesheet" href="marchinz-brushup.css?v=2.50.0" />
-    <link rel="stylesheet" href="shows/top.css?v=2.50.0" />
-    <link rel="stylesheet" href="shows/team.css?v=2.50.0" />
+    <link rel="stylesheet" href="shows/top.css?v=2.50.1" />
+    <link rel="stylesheet" href="shows/team.css?v=2.50.1" />
     <!-- Microsoft Clarity -->
     <script type="text/javascript">
       (function(c,l,a,r,i,t,y){
@@ -835,9 +835,12 @@
   <div class="sw-f sw-s" id="swS"></div>
  </div>
  <div class="sw-wrap"><button class="sw-ar l" type="button" aria-label="前へ" hidden><i class="fa-solid fa-chevron-left"></i></button><div class="sw-wall" id="swW" tabindex="-1"></div><button class="sw-ar r" type="button" aria-label="次へ"><i class="fa-solid fa-chevron-right"></i></button></div>
- <div class="sw-in sw-ft"><span id="swM"></span><a id="swA"><span id="swAt">一覧で見る</span> <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a></div>
+ <button type="button" class="sw-mr" id="swMore" hidden>もっと見る</button>
+ <div class="sw-in sw-ft"><span id="swM"></span><a id="swA" hidden><span>団体ページへ</span> <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a></div>
 </section>
     <script>
+      /* 大会動画ページは休止中(2027-01-01)。条件の付いていない #videos はトップのショウ動画へ。共有済みの /?o=…#videos や /?c=…#videos は今までどおり開く */
+      if(document.documentElement.dataset.mzVideos==="off"&&location.hash==="#videos"&&!location.search)history.replaceState(null,"","/#top");
       /* トップ以外のページを直接開いた時は、ショウ動画エリアを最初から出さない */
       (function(){var w=document.getElementById("mz-show-wall"),p=(location.hash||"#top").slice(1).split(/[?\/]/)[0];if(p!=="top"&&p!=="mll"&&p!=="")w.hidden=true})();
     </script>
@@ -1398,7 +1401,7 @@
                   <span class="mz-action-rail-copy"><strong>大会・演奏会</strong><small>記録を残す</small></span>
                   <i class="fa-solid fa-chevron-right mz-action-rail-go" aria-hidden="true"></i>
                 </a>
-                <a href="#videos" data-page="videos" data-mz-top-action="watch" class="mz-action-rail-link" aria-label="ショウ動画を見る">
+                <a href="#top" data-mz-wall data-mz-top-action="watch" class="mz-action-rail-link" aria-label="ショウ動画を見る">
                   <span class="mz-action-rail-icon"><i class="fa-solid fa-circle-play" aria-hidden="true"></i></span>
                   <span class="mz-action-rail-copy"><strong>ショウ動画</strong><small>ショウを探す</small></span>
                   <i class="fa-solid fa-chevron-right mz-action-rail-go" aria-hidden="true"></i>
@@ -1428,7 +1431,7 @@
                   <span class="mz-action-rail-copy"><strong>大会・演奏会</strong><small>記録を残す</small></span>
                   <i class="fa-solid fa-chevron-right mz-action-rail-go" aria-hidden="true"></i>
                 </a>
-                <a href="#videos" data-page="videos" data-mz-top-action="watch" class="mz-action-rail-link" aria-label="ショウ動画を見る">
+                <a href="#top" data-mz-wall data-mz-top-action="watch" class="mz-action-rail-link" aria-label="ショウ動画を見る">
                   <span class="mz-action-rail-icon"><i class="fa-solid fa-circle-play" aria-hidden="true"></i></span>
                   <span class="mz-action-rail-copy"><strong>ショウ動画</strong><small>ショウを探す</small></span>
                   <i class="fa-solid fa-chevron-right mz-action-rail-go" aria-hidden="true"></i>
@@ -1546,9 +1549,9 @@
                   <p class="mz-gate-eyebrow" lang="en">FOR FANS</p>
                   <h3 class="mz-gate-title"><i class="fa-solid fa-hands-clapping" aria-hidden="true"></i> 観る・応援する</h3>
                   <nav class="mz-gate-links" aria-label="ファン向け機能">
-                    <a href="#videos" data-page="videos" class="mz-gate-link">
+                    <a href="#top" data-mz-wall class="mz-gate-link">
                       <i class="fa-solid fa-video" aria-hidden="true"></i>
-                      <span class="mz-gate-link-body"><span class="mz-gate-link-name">大会動画をさがす</span><span class="mz-gate-link-desc">団体・大会・年で検索</span></span>
+                      <span class="mz-gate-link-body"><span class="mz-gate-link-name">ショウ動画をさがす</span><span class="mz-gate-link-desc">団体・大会・年で検索</span></span>
                       <i class="fa-solid fa-chevron-right mz-gate-link-go" aria-hidden="true"></i>
                     </a>
                     <a href="#youtube" data-page="youtube" class="mz-gate-link">
@@ -1726,10 +1729,10 @@
                 </li>
                 <li class="mll-lp-pill">
                   <a
-                    href="#videos"
-                    data-page="videos"
+                    href="#top"
+                    data-mz-wall
                     class="mll-lp-pill-icon-link"
-                    aria-label="大会動画の検索へ"
+                    aria-label="ショウ動画の検索へ"
                   >
                     <div class="mll-lp-pill-icon-wrap">
                       <img
@@ -1745,7 +1748,7 @@
                   <h3 class="mll-lp-pill-title">
                     動画を見つけて、シェア。<br />
                     <span class="mll-lp-pill-title-sub">
-                      <a href="#videos" data-page="videos" class="mll-lp-pill-sub-link">大会動画</a>
+                      <a href="#top" data-mz-wall class="mll-lp-pill-sub-link">ショウ動画</a>
                       <span class="mll-lp-pill-sub-sep" aria-hidden="true"> / </span>
                       <a href="#youtube" data-page="youtube" class="mll-lp-pill-sub-link">YouTube</a>
                     </span>
@@ -2019,7 +2022,7 @@
               aria-labelledby="prof-tab-videos"
             >
               <p class="user-profile-pane-lead">
-                推しポイント！をリストごとに。<a href="#videos">大会動画ページから登録！</a>
+                推しポイント！をリストごとに。
               </p>
               <div id="prof-mylist-videos" class="user-profile-mylist-videos-root"></div>
             </div>
@@ -4518,9 +4521,9 @@
     <script defer src="user-profile-page.js?v=2.10.0"></script>
     <script defer src="marchinz-base.js?v=1.39.66"></script>
     <script defer src="shows/extra.js?v=3032a2d22e"></script>
-    <script defer src="shows/core.js?v=2.50.0"></script>
-    <script defer src="shows/top.js?v=2.50.0"></script>
-    <script defer src="shows/team.js?v=2.50.0"></script>
+    <script defer src="shows/core.js?v=2.50.1"></script>
+    <script defer src="shows/top.js?v=2.50.1"></script>
+    <script defer src="shows/team.js?v=2.50.1"></script>
     <script defer src="app.js?v=2.50.0"></script>
     <script defer src="marchinz-top-highlights.js?v=2.21.5"></script>
     <script defer src="marchinz-confetti.js?v=1.28.0"></script>

@@ -11,7 +11,7 @@ window.MZSiteChrome = (() => {
   const NAV = [
     ["/#top", "TOP", "fa-solid fa-house"],
     ["/#community/events", "コミュニティ", "fa-solid fa-people-group"],
-    ["/#videos", "大会動画", "fa-solid fa-trophy"],
+    ["/shows/", "ショウデータベース", "fa-solid fa-database"],
     ["/#youtube", "YouTube", "fa-brands fa-youtube"],
     ["/#webmagazine", "メディア", "fa-solid fa-newspaper"],
     ["/#creators", "クリエイター", "fa-solid fa-camera"],
@@ -19,7 +19,7 @@ window.MZSiteChrome = (() => {
   ];
 
   const FOOT_COLS = [
-    [["/#top", "TOP"], ["/#videos", "大会動画"], ["/#youtube", "YouTube"],
+    [["/#top", "TOP"], ["/shows/", "ショウデータベース"], ["/#youtube", "YouTube"],
      ["/#webmagazine", "メディア"], ["/#creators", "クリエイター"]],
     [["/#community/events", "イベント"], ["/#community/moments", "モーメント"],
      ["/#community/board", "掲示板"], ["/#community/notes", "ノート"], ["/#profile", "マイページ"]],

@@ -58,3 +58,10 @@ html.mz-team-on #page-videos{display:none}
 @media(max-width:719px){.site-db-entry{min-height:44px;border-radius:12px}.site-db-entry--sp{display:inline-flex;margin-left:auto;margin-right:calc(var(--mz-mobile-toggle-size) + .5rem)}
 .site-brand-inner:has(.site-brand-user-area:not([hidden])) .site-db-entry--sp{display:none}.site-brand-user-area .site-db-entry{margin-right:.5rem;padding:0 .6rem}.site-brand-user-area .site-db-entry i{display:none}}
 @media(max-width:359px){.site-brand-user-area .site-db-entry{display:none}.site-db-entry{padding:0 .6rem}.site-db-entry i{display:none}}
+
+/* 大会動画ページの休止中は、そこへの入口を出さない */
+html[data-mz-videos=off] a[href="#videos"][data-page=videos]{display:none!important}
+html[data-mz-videos=off] .mz-dash-stats{grid-template-columns:1fr 1fr}
+#mz-team .shm{display:none}
+@media(max-width:959px){#mz-team .shs{display:grid;grid-template-columns:1fr 1fr;gap:8px;overflow:visible;margin:22px 0 0;padding:0}#mz-team .shs button{max-width:none;min-width:0}
+#mz-team .shs:not(.all) button:nth-of-type(n+7):not(.shm){display:none}#mz-team .shs:not(.all) .shm{display:block;grid-column:1/3;min-height:44px;text-align:center;font:700 13px/1 var(--mz-font);background:none}}
