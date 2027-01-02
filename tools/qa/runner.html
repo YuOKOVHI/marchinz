@@ -13225,7 +13225,7 @@ async function countSamples(ns, file, fromSec) {
     f = await open("shows/index.html#e=mix3-2026-03", d => d.querySelectorAll("#app .r").length === 4);
     try { ask(f.contentDocument.querySelector("#app .ask")); if (f.contentDocument.querySelectorAll("#app .r .nv").length) throw new Error("長野オープンに動画の無い演技が残る"); } finally { f.remove(); }
   });
-  await test("実配信ファイル: 共有リンクのカードが、リンク先ごとのタイトルと絵になる(v2.59.3)", async () => {
+  await test("実配信ファイル: 共有リンクのカードが、リンク先ごとのタイトルと絵になる(v2.59.4)", async () => {
     const m = await import("../../netlify/edge-functions/card.js");
     const card = async (u) => {
       const url = new URL(u, location.origin), page = url.pathname.startsWith("/shows") ? "../../shows/index.html" : "../../index.html";
@@ -13288,7 +13288,7 @@ async function countSamples(ns, file, fromSec) {
       if (d.querySelectorAll("#mz-team .pc").length !== f.contentWindow.MZShow.build().teams.o1cocl6m.rows.length) throw new Error("本数が合わない");
     } finally { f.remove(); }
   });
-  await test("実配信ファイル: ショウ動画一覧のヘッダーとフッターが本体と同じ(v2.59.3)", async () => {
+  await test("実配信ファイル: ショウ動画一覧のヘッダーとフッターが本体と同じ(v2.59.4)", async () => {
     const parse = async (u) => new DOMParser().parseFromString(await (await fetch(u, { cache: "no-store" })).text(), "text/html");
     const home = await parse("../../index.html"), page = await parse("../../shows/index.html");
     const links = (d, sel) => [...d.querySelectorAll(sel)].filter((a) => !a.dataset.adminOnly && a.getAttribute("href") !== "#videos").map((a) => a.getAttribute("href").replace(/^\/#/, "#") + " " + a.textContent.trim()).sort().join("|");
