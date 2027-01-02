@@ -7,7 +7,7 @@
 <meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#0b1a2e"><link rel="icon" href="/favicon.png">
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-7D0TGBLTP7"></script>
 <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-7D0TGBLTP7');</script>
-<link rel="stylesheet" href="/vendor/fontawesome/css/all.min.css?v=1.25.64"><link rel="stylesheet" href="chrome.css?v=2.59.2">
+<link rel="stylesheet" href="/vendor/fontawesome/css/all.min.css?v=1.25.64"><link rel="stylesheet" href="chrome.css?v=2.59.3">
 <style>
 :root{--bg:#0b1a2e;--card:#16304f;--tint:#1d3a5e;--line:#2f4d73;--ink:#fff;--ink2:#a9b9cf;--ink3:#8ea3bf;--acc:#ffc247;--acc-ink:#0f2138;--r:16px;--font:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;--num:"DIN Condensed","Avenir Next Condensed","Roboto Condensed","Arial Narrow",var(--font)}
 *{box-sizing:border-box}html{-webkit-text-size-adjust:100%}body{margin:0;background:var(--bg);color:var(--ink);font:400 15px/1.6 var(--font);-webkit-font-smoothing:antialiased}
@@ -268,7 +268,7 @@ main:not(.op) .tb,main:not(.op) .ps{display:none}.f.tb{display:grid;grid-templat
       <p class="footer-note">機械によるデータの取得を禁じます。</p>
       <p class="footer-copy">
         ©️ MarchinZ 2026
-        <span class="footer-app-ver" id="mz-footer-version" lang="en">ver 2.59.2 (Beta)</span>
+        <span class="footer-app-ver" id="mz-footer-version" lang="en">ver 2.59.3 (Beta)</span>
       </p>
     </footer>
 <nav class="mz-tabbar" aria-label="モバイル下部ナビゲーション">
@@ -314,10 +314,10 @@ indexedDB.databases().then(function(l){if(!l.some(function(d){return d.name==="f
  var q=indexedDB.open("firebaseLocalStorageDb");q.onsuccess=function(){var db=q.result;try{var r=db.transaction("firebaseLocalStorage").objectStore("firebaseLocalStorage").getAllKeys();
   r.onsuccess=function(){if(r.result.some(function(k){return String(k).indexOf("firebase:authUser:")===0}))member();db.close()}}catch(e){db.close()}}}).catch(function(){})})();
 </script>
-<script src="/marchinz-icons.js?v=2.59.2"></script>
+<script src="/marchinz-icons.js?v=2.59.3"></script>
 <noscript>このページの表示にはJavaScriptが必要です。</noscript>
-<script src="yomi.js?v=2.59.2"></script>
-<script src="db.js?v=9b8e521797"></script>
+<script src="yomi.js?v=2.59.3"></script>
+<script src="db.js?v=93d6ae5bda"></script>
 <script>
 (function(){"use strict";
 var A=document.getElementById("app"),D=DB,S=[],E=Object.assign(Object.create(null),D.e),Q=null,lim=60,T0="ショウ動画一覧｜マーチングの大会結果・ショウタイトル｜MarchinZ";

@@ -49,6 +49,10 @@ K=lambda s:re.sub(r'(drum&buglecorps|drum&bugle)$','',re.sub(r'[\s　・･\-‐
 for s,v,t,n in json.load(open(R+'shows/extra-videos.json',encoding='utf-8')):
     assert any(x['show_id']==s for x in d['shows']),s
     if not any(x['show_id']==s and x['動画']=='yt:%s@%d'%(v,t) for x in d['videos']):d['videos'].append({'show_id':s,'動画':'yt:%s@%d'%(v,t),'題名':n})
+# DBがまだ知らないショウタイトル(連絡フォームなど)。[演技のID, 題名, 出典]。DBに入ったら、ここから消す
+for s,t,n in json.load(open(R+'shows/extra-titles.json',encoding='utf-8')):
+    x=[x for x in d['shows'] if x['show_id']==s][0];assert not x['タイトル'],(s,x['タイトル'])
+    x.update({'タイトル':t,'タイトル_状態':'解決済(出典確認)','タイトル_出典名':n})
 rows=json.load(open(R+'data.json',encoding='utf-8'))['rows']
 ER=json.load(open(R+'shows/extra-rows.json',encoding='utf-8'));PICK=C.defaultdict(C.Counter)
 # 大会と団体のページには、POV(奏者視点)の動画を入れない。「POVを含む」を押した時だけ出す(本人の指示 2027-01-01)。なので別の欄(pl・mp・hp)に分けておく
