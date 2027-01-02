@@ -435,7 +435,8 @@
 
       const rowKind = String(row.kind || "");
       const searchHref = String(row.target_href || "#videos").trim() || "#videos";
-      const searchHash = searchHref.startsWith("#") ? searchHref : `#${searchHref}`;
+      const searchHash =
+        searchHref.startsWith("/") || searchHref.startsWith("#") ? searchHref : `#${searchHref}`;
       const searchQuery = String(row.search_query || row.target_label || "").trim();
 
       if (rowKind === "signup") {
@@ -455,7 +456,14 @@
           queryLink.addEventListener("click", (e) => {
             e.preventDefault();
             e.stopPropagation();
-            void markRead(fid).then(() => navigateHash(queryLink.getAttribute("href") || ""));
+            void markRead(fid).then(() => {
+              const h = queryLink.getAttribute("href") || "";
+              if (h.startsWith("/")) {
+                window.location.href = h;
+              } else {
+                navigateHash(h);
+              }
+            });
           });
           line.appendChild(queryLink);
         }
@@ -470,7 +478,14 @@
           queryLink.addEventListener("click", (e) => {
             e.preventDefault();
             e.stopPropagation();
-            void markRead(fid).then(() => navigateHash(queryLink.getAttribute("href") || ""));
+            void markRead(fid).then(() => {
+              const h = queryLink.getAttribute("href") || "";
+              if (h.startsWith("/")) {
+                window.location.href = h;
+              } else {
+                navigateHash(h);
+              }
+            });
           });
           line.appendChild(queryLink);
         }

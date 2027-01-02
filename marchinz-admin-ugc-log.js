@@ -368,7 +368,7 @@
         action: "create",
         search_query: query,
         target_label: query,
-        target_href: href.startsWith("#") ? href : `#${href}`,
+        target_href: href.startsWith("#") || href.startsWith("/") ? href : `#${href}`,
       }).then((ok) => {
         if (ok) lastVideoSearchAt = Date.now();
       });
@@ -450,11 +450,51 @@
     });
   }
 
+  /* ============ /shows/ の検索の置き手紙を拾う ============
+     /shows/ は軽量化のため Firebase を読まない。検索語を localStorage へ
+     [{ q, href, at }] で置いてもらい、本体側へ戻った時に video_search として記録する。 */
+  const SHOW_SEARCH_PENDING_KEY = "marchinz_show_search_pending_v1";
+
+  function flushPendingShowSearches() {
+    if (!getDb()) return;
+    let raw = null;
+    try { raw = localStorage.getItem(SHOW_SEARCH_PENDING_KEY); } catch { return; }
+    if (!raw) return;
+    try { localStorage.removeItem(SHOW_SEARCH_PENDING_KEY); } catch { /* ignore */ }
+    let list = null;
+    try { list = JSON.parse(raw); } catch { return; }
+    if (!Array.isArray(list) || !list.length) return;
+    const now = Date.now();
+    const seen = new Set();
+    for (const item of list) {
+      if (!item || typeof item !== "object") continue;
+      const query = String(item.q || "").trim().slice(0, 200);
+      if (!query || query === "現在の検索条件" || seen.has(query)) continue;
+      const atMs = Date.parse(String(item.at || ""));
+      if (Number.isFinite(atMs) && now - atMs > TOOL_USE_PENDING_MAX_AGE_MS) continue;
+      seen.add(query);
+      const hrefRaw = String(item.href || "/shows/").trim().slice(0, 512) || "/shows/";
+      const targetHref = hrefRaw.startsWith("/") || hrefRaw.startsWith("#") ? hrefRaw : `/shows/${hrefRaw}`;
+      void record({
+        kind: "video_search",
+        action: "create",
+        created_at: Number.isFinite(atMs) ? new Date(atMs).toISOString() : isoNow(),
+        search_query: query,
+        target_label: query,
+        target_href: targetHref,
+      });
+    }
+  }
+
   /* 置き手紙は「戻ってきた時」に拾う。ログイン状態が定まってから記録したいので
      認証の確定(mll-auth-changed)も待つ ─ ゲストでも記録できる種別なので、
      どちらか早い方で1回だけ動けばよい(拾った時点でキーは消える) */
   flushPendingToolUse();
-  window.addEventListener("mll-auth-changed", () => { flushPendingToolUse(); });
+  flushPendingShowSearches();
+  window.addEventListener("mll-auth-changed", () => {
+    flushPendingToolUse();
+    flushPendingShowSearches();
+  });
 
   // Privacy/ReAngle: TOP・クリエイターページのカード(a.mz-ctool-card)と
   // TOPの3入口ブロックのツールリンク(a[data-mz-tool-link])から開いた時に記録。
