@@ -194,6 +194,8 @@ for v in d['videos']:
         vt.setdefault(v['動画'][3:],set()).add(clean(r['タイトル']))
         if ok(r):good.add((v['動画'][3:],clean(r['タイトル'])))
 vt={k:list(x)[0] for k,x in vt.items() if len(x)==1};Y={k:c.most_common(1)[0][0] for k,c in yr.items()}
+# 配信の目次に題名が書いてある演技(DBには無い): 動画@秒→題名
+for k,x in {'-VHdkyE0bvE@7530':'Can you dig it?','-VHdkyE0bvE@6770':'Close to you'}.items():assert k not in vt,k;vt[k]=x;good.add((k,x))
 EI={e['event_id']:i for i,e in enumerate(d['events'])};ve={}
 for v in d['videos']:
     # 「同じ年の作品。この大会の映像かは未確認」の動画は、その大会の映像として扱わない

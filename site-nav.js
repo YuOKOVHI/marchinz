@@ -1851,6 +1851,18 @@
           "https://i.ytimg.com/vi/KZktuZX-GZg/hqdefault.jpg",
         ],
       },
+      {
+        name: "Starfish Band Activities",
+        url: "https://www.youtube.com/@starfishbandactivities9811",
+        category: "一般",
+        logo: "https://yt3.googleusercontent.com/IEtRLxy_Dg0Dc_AeR6mqfzxl7UQNlUpTfKxmegYRlferUS1g82Pj-b8pCOU-iba85FeeBdhG=s900-c-k-c0x00ffffff-no-rj",
+        thumbnails: [
+          "https://i.ytimg.com/vi/89vcJLxaSc4/hqdefault.jpg",
+          "https://i.ytimg.com/vi/7c0j6O17A6o/hqdefault.jpg",
+          "https://i.ytimg.com/vi/No9D03-3Wrc/hqdefault.jpg",
+          "https://i.ytimg.com/vi/2wjxHZacu1Q/hqdefault.jpg",
+        ],
+      },
     ];
     // ★名簿(channels)に人が手で書いた recommended は、実行時にCSVで
     //   channels を丸ごと差し替えても失われないよう、ここで不変の控えを

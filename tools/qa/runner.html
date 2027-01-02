@@ -13225,7 +13225,7 @@ async function countSamples(ns, file, fromSec) {
     f = await open("shows/index.html#e=mix3-2026-03", d => d.querySelectorAll("#app .r").length === 4);
     try { ask(f.contentDocument.querySelector("#app .ask")); if (f.contentDocument.querySelectorAll("#app .r .nv").length) throw new Error("長野オープンに動画の無い演技が残る"); } finally { f.remove(); }
   });
-  await test("実配信ファイル: 共有リンクのカードが、リンク先ごとのタイトルと絵になる(v2.59.1)", async () => {
+  await test("実配信ファイル: 共有リンクのカードが、リンク先ごとのタイトルと絵になる(v2.59.2)", async () => {
     const m = await import("../../netlify/edge-functions/card.js");
     const card = async (u) => {
       const url = new URL(u, location.origin), page = url.pathname.startsWith("/shows") ? "../../shows/index.html" : "../../index.html";
@@ -13268,7 +13268,27 @@ async function countSamples(ns, file, fromSec) {
     const fr = document.createElement("iframe"); fr.style.cssText = "position:fixed;left:-9999px;width:375px;height:700px"; document.body.appendChild(fr);
     try { fr.src = "../../shows/index.html?s=mix3-2025-07-5efc18cc"; const h1 = () => fr.contentDocument?.querySelector("#app .d2 .tm")?.textContent || ""; for (let i = 0; i < 200 && !h1(); i++) await new Promise((r) => setTimeout(r, 50)); if (!h1().includes("全日本打楽器同好会")) throw new Error("?s= で開いた時に、その演技が出ない"); if (!/T0="ショウ動画一覧/.test(page)) throw new Error("一覧の題名が、カードの題名のままになる"); } finally { fr.remove(); }
   });
-  await test("実配信ファイル: ショウ動画一覧のヘッダーとフッターが本体と同じ(v2.59.1)", async () => {
+  await test("★実画面操作: Starfish Band Activities のショウ4本と、スリークロス和歌山2024の2本の題名", async () => {
+    const nap = ms => new Promise(r => setTimeout(r, ms));
+    const open = async (q, ok) => {
+      const f = document.createElement("iframe");
+      f.style.cssText = "position:fixed;left:-9999px;top:0;width:390px;height:844px;border:0";
+      f.src = "../../" + q; document.body.appendChild(f);
+      for (let i = 0; i < 240 && !(f.contentDocument && ok(f.contentDocument, f.contentWindow)); i++) await nap(50);
+      if (!(f.contentDocument && ok(f.contentDocument, f.contentWindow))) { f.remove(); throw new Error("開かない: " + q); }
+      await nap(300);
+      return f;
+    };
+    const f = await open("index.html?o=o1cocl6m#videos", d => d.querySelector("#mz-team:not([hidden]) .pc"));
+    try {
+      const d = f.contentDocument, T = [...d.querySelectorAll("#mz-team .sh h3")].map(x => x.textContent).join();
+      if (T !== "Oreias,Thetis,Zephyros,Close to you") throw new Error("年ごとのショウが違う: " + T);
+      const g = d.querySelector("#mz-team-2024").nextElementSibling, em = [...g.querySelectorAll(".pc em")].map(x => x.textContent).sort().join();
+      if (em !== "Can you dig it?,Close to you,Zephyros") throw new Error("2024年のカードの題名が違う: " + em);
+      if (d.querySelectorAll("#mz-team .pc").length !== f.contentWindow.MZShow.build().teams.o1cocl6m.rows.length) throw new Error("本数が合わない");
+    } finally { f.remove(); }
+  });
+  await test("実配信ファイル: ショウ動画一覧のヘッダーとフッターが本体と同じ(v2.59.2)", async () => {
     const parse = async (u) => new DOMParser().parseFromString(await (await fetch(u, { cache: "no-store" })).text(), "text/html");
     const home = await parse("../../index.html"), page = await parse("../../shows/index.html");
     const links = (d, sel) => [...d.querySelectorAll(sel)].filter((a) => !a.dataset.adminOnly && a.getAttribute("href") !== "#videos").map((a) => a.getAttribute("href").replace(/^\/#/, "#") + " " + a.textContent.trim()).sort().join("|");
